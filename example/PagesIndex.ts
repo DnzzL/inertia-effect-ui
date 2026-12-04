@@ -1,6 +1,6 @@
 import { Schema } from "effect";
-import { Command, Component, UiSchema, type View } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Command, Component, Head, UiSchema, type View } from "effect/ui";
+import { Html, HtmlHead } from "effect/ui/html";
 import { Form, FormSubmit, Link, Prefetch, Reload, Visit } from "../src/index.ts";
 
 interface PageNode {
@@ -37,6 +37,10 @@ export const PagesIndexNoDeps = Html.component({
 	restore: false,
 }).make({
 	init: () => ({}),
+	head: () => [
+		Head.title("Pages"),
+		HtmlHead.meta({ name: "description", content: "Your pages", key: "description" }),
+	],
 	update: {
 		ClickedLogout: ($) =>
 			$.run(Visit.make({ href: "/logout", method: "post" }).pipe(Command.asNoop)),

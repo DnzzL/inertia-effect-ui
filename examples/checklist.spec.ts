@@ -32,6 +32,15 @@ test("clicking a Link swaps the component without a full page reload", async ({ 
 	expect(await marked(page)).toBe(true);
 });
 
+test("the title follows the page: its own title through the title callback", async ({ page }) => {
+	await page.goto("/");
+	await expect(page).toHaveTitle("Home - Example");
+	await page.getByRole("link", { name: "Contact" }).click();
+	await expect(page).toHaveTitle("Contact - Example");
+	await page.goBack();
+	await expect(page).toHaveTitle("Home - Example");
+});
+
 test("submitting invalid data redirects back and shows the validation errors", async ({ page }) => {
 	await page.goto("/contact");
 	await page.getByLabel("Email").fill("not an email");

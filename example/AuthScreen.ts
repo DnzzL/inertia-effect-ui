@@ -1,6 +1,6 @@
 import { Schema } from "effect";
-import { Component } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Component, Head } from "effect/ui";
+import { Html, HtmlHead } from "effect/ui/html";
 import { Form, FormSubmit, Link, Prefetch, Visit } from "../src/index.ts";
 
 const FIELDS = {
@@ -27,6 +27,13 @@ export const AuthScreenNoDeps = Html.component({
 }).make({
 	init: () => ({}),
 	update: ($) => $.model,
+	// The document head: the title goes through App's title callback; `key`
+	// is Inertia's head-key. Another screen's tags replace these on a visit.
+	head: ($) => [
+		Head.title($.props.mode === "login" ? "Log in" : "Create an account"),
+		HtmlHead.meta({ name: "description", content: `Account: ${$.props.mode}`, key: "description" }),
+		HtmlHead.meta({ name: "robots", content: "noindex" }),
+	],
 	view: (h) => {
 		const { mode } = h.props;
 		const login = mode === "login";

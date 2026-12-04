@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { Component } from "effect/ui";
+import { Component, Head } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Form, FormSubmit, Link, Prefetch, Visit } from "inertia-effect-ui";
 
@@ -19,6 +19,7 @@ export const Contact = Html.component({
 }).make({
 	init: () => ({}),
 	update: ($) => $.model,
+	head: () => [Head.title("Contact")],
 	view: (h) =>
 		h.main.children(
 			h.h1.children("Contact"),

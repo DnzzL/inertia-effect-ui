@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Link, Prefetch, Reload, Visit } from "inertia-effect-ui";
 
@@ -18,6 +18,7 @@ export const Home = Html.component({
 	update: {
 		ClickedRefreshTime: ($) => $.run(Reload.make({ only: ["time"] }).pipe(Command.asNoop)),
 	},
+	head: () => [Head.title("Home")],
 	view: (h) =>
 		h.main.children(
 			h.h1.children(`${h.props.appName} on ${h.props.server}`),

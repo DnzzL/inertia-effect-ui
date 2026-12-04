@@ -1,6 +1,6 @@
 import { parsePage, stringifyPage } from "@inertiajs/core/json";
 import { Effect, Option, Result, Schema, SchemaGetter, Stream } from "effect";
-import { type Component, type Renderer, Subscription, UiSchema, type View } from "effect/ui";
+import { type Component, Head, type Renderer, Subscription, UiSchema, type View } from "effect/ui";
 import { BrowserHost, Html, HtmlHydrate } from "effect/ui/html";
 import { Inertia, type Page } from "./inertia.ts";
 
@@ -63,6 +63,18 @@ export const screen = <P, E, R>(
 	fixed: Partial<P>,
 ): Screen<P, R> => ({ component, fixed });
 
+/** Options of `make`. */
+export interface Options {
+	/**
+	 * Inertia's title callback: maps the title the screen sets, `""` when it
+	 * sets none, with the current page (props undecoded). `""` sets no title.
+	 */
+	readonly title?: (
+		title: string,
+		page: { readonly component: string; readonly url: string; readonly props: Record<string, unknown> },
+	) => string;
+}
+
 /**
  * The root of an Inertia app: follows `Inertia.swaps` and renders the screen
  * mapped to `page.component`, with `page.props` decoded by the screen's props
@@ -70,9 +82,10 @@ export const screen = <P, E, R>(
  * as the official adapters do, but the first one, the current page again,
  * doesn't. An unknown component or props that don't decode render an alert
  * saying so, not a crash. Its `page` prop renders that page before the first
- * swap: the server render has no swaps.
+ * swap: the server render has no swaps. `options.title` maps the document's
+ * title, as Inertia's title callback.
  */
-export const make = <const S extends Record<string, Entry>>(screens: S) =>
+export const make = <const S extends Record<string, Entry>>(screens: S, options: Options = {}) =>
 	Html.component({
 		name: "InertiaApp",
 		model: Schema.Struct({
@@ -93,6 +106,12 @@ export const make = <const S extends Record<string, Entry>>(screens: S) =>
 						preserveState || !$.model.swapped ? $.model.generation : $.model.generation + 1,
 					swapped: true,
 				}),
+		},
+		head: ({ model }) => {
+			const { title } = options;
+			if (title === undefined || model.page === null) return [];
+			const page = model.page;
+			return [Head.reduce((below) => ({ title: title(below.title ?? "", page) || undefined }))];
 		},
 		subscriptions: () => [
 			Subscription.make(
