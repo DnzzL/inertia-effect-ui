@@ -13,7 +13,7 @@ Open limits of the adapter, beyond the unsupported features listed in the [READM
 - Prefetch: a sent prefetch isn't cancelled by an interruption, only one still waiting (hover delay). A prefetch sent during a visit makes core hide the progress bar: `Link` drops its waiting prefetch on click for that.
 - Live props (`liveProps`, websockets) not wired: no channel, nothing on the fake server.
 - `InfiniteScroll`: the URL doesn't follow the page in view (core's query-string sync), and a prepended page pushes the content down (no scroll anchoring).
-- `WhenVisible`: `params` takes `data`, `except`, `reset` only (no `headers`, `preserveUrl`, visit callbacks). With SSR, props already on the first page still render the fallback on the server: `loaded` comes from the client's first swap.
+- `WhenVisible`: `data` is required (Inertia's is optional, the reload then picked by `params.only`), and `params` takes `data`, `except`, `reset` only (no `only`, `headers`, `preserveUrl`, visit callbacks). With `always`, a sentinel kept in view while a page drops the props loads them only when it comes into view again (Inertia's re-created observer reloads at once). With SSR, props already on the first page still render the fallback on the server: `loaded` comes from the client's first swap.
 - `flashes` only reports flash data that came with a page: `router.flash()` on the client is not covered.
 - `poll` is proven by e2e only (`router.poll` needs a DOM), as the rest of `Inertia`.
 - `Link` prefetches on `pointerenter` only: no keyboard focus prefetch (not checked against the official adapters).

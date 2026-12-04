@@ -38,7 +38,8 @@ const Dashboard = Html.component({
 					h.p.children(
 						[visible.loaded ? "loaded" : "fallback", visible.fetching && "fetching"].filter(Boolean).join(" "),
 					),
-					visible.sentinel(h.div),
+					// Inertia's default: the sentinel only while there is something to load.
+					(h.props.always || !visible.loaded) && visible.sentinel(h.div),
 				),
 		}),
 }).pipe(Component.provide([Reload.layer]));
@@ -99,19 +100,15 @@ test("draws the fallback, loads the props once in view, then the content", () =>
 
 			yield* answer(dashboard({ stats: { count: 3 }, team: { members: [] } }));
 			expect(state()).toBe("loaded");
-			// Loaded, not `always`: in view again loads nothing.
-			yield* play.mounted(Visible, false);
-			yield* play.mounted(Visible, true);
 			expect(reloads).toHaveLength(1);
 		}),
 	));
 
-test("props already on the page: loaded at once, nothing loaded in view", () =>
+test("props already on the page: loaded at once, nothing loaded", () =>
 	run(
 		Effect.gen(function* () {
-			const { play, state, reloads } = yield* setup(dashboard({ stats: { count: 3 }, team: { members: [] } }), false);
+			const { state, reloads } = yield* setup(dashboard({ stats: { count: 3 }, team: { members: [] } }), false);
 			expect(state()).toBe("loaded");
-			yield* play.mounted(Visible, true);
 			expect(reloads).toEqual([]);
 		}),
 	));
@@ -123,8 +120,6 @@ test("a load that brings nothing still ends the fallback (no retry loop)", () =>
 			yield* play.mounted(Visible, true);
 			yield* answer(dashboard({}));
 			expect(state()).toBe("loaded");
-			yield* play.mounted(Visible, false);
-			yield* play.mounted(Visible, true);
 			expect(reloads).toHaveLength(1);
 		}),
 	));
@@ -145,14 +140,21 @@ test("always: loads again each time it comes into view, the content kept meanwhi
 		}),
 	));
 
-test("the props gone from a later page while in view: loaded again", () =>
+test("the props gone from a later page: the fallback back, loaded once the new sentinel is in view", () =>
 	run(
 		Effect.gen(function* () {
-			const { play, state, reloads, push } = yield* setup(dashboard({ stats: { count: 3 }, team: { members: [] } }), false);
+			const { play, state, reloads, push, answer } = yield* setup(dashboard({}), false);
 			yield* play.mounted(Visible, true);
+			yield* answer(dashboard({ stats: { count: 3 }, team: { members: [] } }));
+			// The sentinel is gone, its last report "in view": a later page without
+			// the props (a visit, a mutation's redirect) loads nothing by itself.
 			yield* push(dashboard({}));
 			yield* TestHost.settle;
-			expect(state()).toBe("fallback fetching");
+			expect(state()).toBe("fallback");
 			expect(reloads).toHaveLength(1);
+			// Drawn again, the sentinel reports where it is.
+			yield* play.mounted(Visible, true);
+			expect(state()).toBe("fallback fetching");
+			expect(reloads).toHaveLength(2);
 		}),
 	));

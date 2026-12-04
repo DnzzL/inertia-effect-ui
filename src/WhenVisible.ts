@@ -55,26 +55,26 @@ const load = (props: typeof Props.Type) =>
  * by `buffer` px), it reloads `data` as `only`, `params` beside, the page's
  * errors kept. `loaded`: every prop of `data` is on the page, or a load
  * finished (failed included: no retry loop). Loaded, it loads again only with
- * `always`, or once a page drops the props while in view. `fetching` while a
- * load runs; one at a time. Requires `Reload`: the component that draws it
+ * `always`. A page that drops the props makes it not `loaded`: the sentinel,
+ * drawn again, loads them once in view. `fetching` while a load runs; one at
+ * a time. Requires `Reload`: the component that draws it
  * provides `Reload.layer`.
  */
 export const WhenVisible = Html.component({
 	name: "InertiaWhenVisible",
 	props: Props,
-	model: Schema.Struct({ loaded: Schema.Boolean, fetching: Schema.Boolean, visible: Schema.Boolean }),
+	model: Schema.Struct({ loaded: Schema.Boolean, fetching: Schema.Boolean }),
 	message: VisibleMessage,
 }).make({
-	init: () => ({ loaded: false, fetching: false, visible: false }),
+	init: () => ({ loaded: false, fetching: false }),
 	update: {
-		Synced: ($, { present }) =>
-			!present && $.model.visible && !$.model.fetching
-				? $.evolve({ loaded: false, fetching: true }).run(load($.props))
-				: $.evolve({ loaded: present }),
+		// No load here: a sentinel unmounted after a load still last said "in
+		// view". One drawn again reports where it is, as Inertia's observer.
+		Synced: ($, { present }) => $.evolve({ loaded: present }),
 		Seen: ($, { visible }) =>
 			visible && !$.model.fetching && ($.props.always === true || !$.model.loaded)
-				? $.evolve({ visible, fetching: true }).run(load($.props))
-				: $.evolve({ visible }),
+				? $.evolve({ fetching: true }).run(load($.props))
+				: $.model,
 		Loaded: ($) => $.evolve({ loaded: true, fetching: false }),
 	},
 	subscriptions: ({ props }) => [

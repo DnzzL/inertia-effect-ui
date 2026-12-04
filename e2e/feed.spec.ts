@@ -59,6 +59,16 @@ test("when visible: suggestions load once scrolled into view, not before, and on
 	await follow.scrollIntoViewIfNeeded();
 	await page.waitForTimeout(500);
 	expect(asked()).toBe(1);
+	// Leaving: the next page lacks suggestions, nothing asks it for them.
+	const elsewhere: Array<string> = [];
+	page.on("request", (r) => {
+		const data = r.headers()["x-inertia-partial-data"];
+		if (data !== undefined) elsewhere.push(data);
+	});
+	await page.getByRole("link", { name: "Pages" }).click();
+	await expect(page).toHaveURL(/\/w\/.+\/pages$/);
+	await page.waitForTimeout(500);
+	expect(elsewhere).not.toContain("suggestions");
 });
 
 test("infinite scroll: next page appended on scroll, previous prepended; refresh matched by id; reset starts over", async ({
