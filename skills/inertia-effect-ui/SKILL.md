@@ -1,6 +1,6 @@
 ---
 name: inertia-effect-ui
-description: Build an Inertia v3 front end with Effect UI (`effect/ui`) using the `inertia-effect-ui` adapter. Use when an app imports `inertia-effect-ui`, when wiring Effect UI screens to an Inertia server (Laravel, Laravel Go, any v3 adapter), or when writing its Link, Form, partial reload, infinite scroll or SSR code.
+description: Build an Inertia v3 front end with Effect UI (`effect/ui`) using the `inertia-effect-ui` adapter. Use when an app imports `inertia-effect-ui`, when wiring Effect UI screens to an Inertia server (Laravel, Laravel Go, any v3 adapter), or when writing its Link, Form, partial reload, infinite scroll, load-when-visible or SSR code.
 ---
 
 # inertia-effect-ui
@@ -165,13 +165,14 @@ createServer((page) => Effect.runPromise(render(App, page)), 13714);
 | Partial reloads (`only`/`except`, dot paths, `reset`), optional and always props | `Reload`, `Visit` | `e2e/partial.spec.ts`, `test/Visit.test.ts` |
 | Asset version 409, `X-Inertia-Redirect` | core | `e2e/forms.spec.ts` |
 | Deferred, merge, once props, infinite scroll, polling, flash data, BigInts | core, `InfiniteScroll`, `poll`, `flashes` (members of the `Inertia` service: `(yield* Inertia).poll(…)`) | `e2e/feed.spec.ts`, `test/InfiniteScroll.test.ts` |
+| Load props when visible (`<WhenVisible>`) | `WhenVisible` | `e2e/feed.spec.ts`, `test/WhenVisible.test.ts` |
 | Prefetching and its cache | `Link`, `Prefetch` | `e2e/partial.spec.ts`, `test/Link.test.ts` |
 | History encryption | core | `e2e/history.spec.ts` |
 | SSR and hydration | `render`, `InertiaApp.mount` | `e2e/ssr.spec.ts`, `test/ssr.test.ts` |
 | Title and meta (`<Head>`), title callback, SSR included | a screen's `head`, `InertiaApp.make(…, { title })` | `e2e/head.spec.ts`, `test/Head.test.ts` |
 | Persistent, nested, default layouts | `InertiaApp.layout`, `screen(…, { layout })`, `make(…, { layout })` | `e2e/layouts.spec.ts`, `test/Layout.test.ts` |
 
-Not supported: live props, `<WhenVisible>`, dynamic layout props (`setLayoutProps`), Precognition, optimistic updates, view transitions, remembered state. Write these yourself, or tell the user they are missing.
+Not supported: live props, dynamic layout props (`setLayoutProps`), Precognition, optimistic updates, view transitions, remembered state. Write these yourself, or tell the user they are missing.
 
 ## Persistent layouts
 
@@ -230,6 +231,44 @@ export const App = InertiaApp.make(
 
 Home → Contact keeps AppLayout (same component at depth 0, props updated). A different component at that depth, or none, remounts it and every layout inside. Core resets a `scroll-region` on each visit, as with the official adapters: a sidebar keeping its scroll is a plain overflowing element. No `setLayoutProps`.
 
+## Load when visible
+
+Inertia's `<WhenVisible>`, headless. The server sends the prop only when asked (`Inertia::optional`); in view, the sentinel reloads it (`only: [data]`).
+
+```ts
+// Stats.ts
+import { Schema } from "effect";
+import { Component } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Reload, WhenVisible } from "inertia-effect-ui";
+
+// `buffer`: loads 200 px before it shows. `always: true` would reload each
+// time it comes back into view. `params: { data, except, reset }` adds to it.
+export const Stats = Html.component({
+	name: "Stats",
+	props: Schema.Struct({ stats: Schema.optional(Schema.Struct({ visits: Schema.Number })) }),
+	model: Schema.Struct({}),
+	message: Schema.Never,
+	restore: false,
+}).make({
+	init: () => ({}),
+	update: ($) => $.model,
+	view: (h) =>
+		WhenVisible(h, {
+			props: { data: "stats", buffer: 200 },
+			view: (visible) =>
+				h.section.children(
+					visible.loaded && h.props.stats !== undefined
+						? h.p.children(`${h.props.stats.visits} visits`)
+						: h.p.attr("role", "status").children("Loading stats…"),
+					!visible.loaded && visible.sentinel(h.div),
+				),
+		}),
+}).pipe(Component.provide([Reload.layer]));
+```
+
+`loaded` is true once every `data` prop is on the page, or a load ended (failed too: no retry loop). `fetching` while a load runs. No `as`/`fallback` props: the builder given to `sentinel` and the `!loaded` branch are them.
+
 ## Typed errors
 
 `Visit`, `Reload`, `Link` and `Form` are fire-and-forget Commands: their errors land on the next page (`props.errors`, `form.error(name)`, `form.failure`) or in core's error dialog. For a typed `VisitError` (`ValidationError { errors }`, `HttpException { status, body }`, `NetworkError { message }`, `VisitCancelled`), call the `Inertia` service:
@@ -258,7 +297,7 @@ export const save = (name: string) =>
 - **Root template**: the page must sit in `<script data-page="app" type="application/json">` plus an element `#app` (v3 server defaults). The id is fixed to `app`: a custom `RootID` or `<x-inertia::app id>` is not followed, client or SSR. No `viteReactRefresh`. Blade and Go templates: [guide](../../docs/guide.md#server-side-root-template).
 - **Shared data** arrives merged into `page.props`: declare it in each screen's props Schema (`appName` above). Undeclared props are ignored; a prop the Schema requires but the page lacks → the screen shows an alert instead of rendering.
 - **Optional, deferred props**: declare with `Schema.optional`, draw a fallback while `undefined`.
-- **Layers**: each screen provides the layers of the Commands it and its children run; effect/ui services don't flow down. `Link` needs `Visit.layer` + `Prefetch.layer`, `Form` `FormSubmit.layer`, `InfiniteScroll` `ScrollLoad.layer`, `Reload.make` `Reload.layer`. Two `Form`s or `Link`s in one view each need a `key`.
+- **Layers**: each screen provides the layers of the Commands it and its children run; effect/ui services don't flow down. `Link` needs `Visit.layer` + `Prefetch.layer`, `Form` `FormSubmit.layer`, `InfiniteScroll` `ScrollLoad.layer`, `WhenVisible` and `Reload.make` `Reload.layer`. Two `Form`s or `Link`s in one view each need a `key`.
 - **`Form`**: binds `<input>` only (no `<textarea>`/`<select>`), values are strings, `File`s or null; no `transform`, `setError`.
 - **`Inertia.layer`** builds once per page load: core has no teardown, a second build (HMR, a second app) stacks progress listeners.
 - **SSR**: no Command, Subscription or router runs on the server: deferred props render their fallback, polls start on the client. `htmlAttributes`/`bodyAttributes` are dropped.

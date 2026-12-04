@@ -121,6 +121,15 @@ InfiniteScroll(h, {
 		scroll.hasNext && scroll.sentinel(h.div, "next"),
 	),
 })
+// Inertia's <WhenVisible>: reloads `only: ["suggestions"]` once the sentinel comes into view
+// (200 px early); the screen draws its fallback until `loaded`.
+WhenVisible(h, {
+	props: { data: "suggestions", buffer: 200 },
+	view: (visible) => h.section.children(
+		visible.loaded ? h.ul.children(...(suggestions ?? []).map((name) => h.li.key(name).children(name))) : "Loading…",
+		!visible.loaded && visible.sentinel(h.div),
+	),
+})
 // Polling and flash data are Subscriptions: they run while the screen is up.
 subscriptions: () => [
 	Subscription.make("metrics", Stream.unwrap(Effect.map(Inertia, (i) => i.poll("1 second", { only: ["metrics"] })))),

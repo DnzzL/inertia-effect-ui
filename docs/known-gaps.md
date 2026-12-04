@@ -2,7 +2,7 @@
 
 Open limits of the adapter, beyond the unsupported features listed in the [README](../README.md#supported-features).
 
-- `Inertia` service itself is covered by e2e only (`router` needs a DOM); unit tests cover `InertiaApp`, `Link`, `Visit`, `Reload`, `Form`, `InfiniteScroll` (fake `Inertia`; its sentinel's IntersectionObserver by e2e only) and the fake server.
+- `Inertia` service itself is covered by e2e only (`router` needs a DOM); unit tests cover `InertiaApp`, `Link`, `Visit`, `Reload`, `Form`, `InfiniteScroll`, `WhenVisible` (fake `Inertia`; their sentinels' IntersectionObserver by e2e only) and the fake server.
 - Scroll restore relies on effect/ui rendering the swapped page before core restores the position: proven by e2e on small pages, not on slow-rendering screens.
 - `InertiaApp`: no custom fallback for unknown components or invalid props (a screen's or a layout's).
 - Layouts: no dynamic layout props (`setLayoutProps`/`resetLayoutProps`), so no named layouts either (they only name targets for it); no callback props (a layout decodes the page's props itself) and no props-only object for the default layout.
@@ -12,7 +12,8 @@ Open limits of the adapter, beyond the unsupported features listed in the [READM
 - Head: meta, link and JSON-LD only (effect/ui's `HtmlHead`): no arbitrary `<script>`/`<style>`/`<base>` tag. The title callback gets the page's props undecoded.
 - Prefetch: a sent prefetch isn't cancelled by an interruption, only one still waiting (hover delay). A prefetch sent during a visit makes core hide the progress bar: `Link` drops its waiting prefetch on click for that.
 - Live props (`liveProps`, websockets) not wired: no channel, nothing on the fake server.
-- `InfiniteScroll`: the URL doesn't follow the page in view (core's query-string sync), and a prepended page pushes the content down (no scroll anchoring); no `<WhenVisible>`.
+- `InfiniteScroll`: the URL doesn't follow the page in view (core's query-string sync), and a prepended page pushes the content down (no scroll anchoring).
+- `WhenVisible`: `params` takes `data`, `except`, `reset` only (no `headers`, `preserveUrl`, visit callbacks). With SSR, props already on the first page still render the fallback on the server: `loaded` comes from the client's first swap.
 - `flashes` only reports flash data that came with a page: `router.flash()` on the client is not covered.
 - `poll` is proven by e2e only (`router.poll` needs a DOM), as the rest of `Inertia`.
 - `Link` prefetches on `pointerenter` only: no keyboard focus prefetch (not checked against the official adapters).
