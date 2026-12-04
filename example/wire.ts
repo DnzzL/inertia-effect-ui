@@ -1,8 +1,15 @@
 // The wire panel (#wire, written into the HTML by vite.config.ts): every
-// request core sends and what came back, from core's own http hooks.
+// request core sends and what came back, read around core's HTTP client.
 // Demo chrome only: aria-hidden, never touches #app, never removes a node
 // (hydration checks count removed nodes).
-import { http, HttpCancelledError, HttpResponseError, type HttpResponse } from "@inertiajs/core";
+import {
+	http,
+	HttpCancelledError,
+	HttpResponseError,
+	type HttpClient,
+	type HttpRequestConfig,
+	type HttpResponse,
+} from "@inertiajs/core";
 
 type Part = readonly [className: string, text: string];
 
@@ -29,10 +36,6 @@ const header = (headers: Record<string, unknown> | undefined, name: string) => {
 	return key === undefined ? null : String(headers![key]);
 };
 
-// Requests in flight, oldest first: core's response hook doesn't say which
-// request it answers, and the example sends one at a time.
-const pending: Array<{ entry: HTMLLIElement; method: string; partial: string | null }> = [];
-
 // The answer shows once its request line has written itself in (at once
 // under prefers-reduced-motion: no animation runs).
 const after = (entry: HTMLLIElement, lines: ReadonlyArray<HTMLElement>) =>
@@ -40,9 +43,13 @@ const after = (entry: HTMLLIElement, lines: ReadonlyArray<HTMLElement>) =>
 		entry.append(...lines),
 	);
 
-const answer = (response: Pick<HttpResponse, "status"> & { data: unknown }) => {
-	const request = pending.shift();
-	if (request === undefined) return;
+interface Request {
+	readonly entry: HTMLLIElement;
+	readonly method: string;
+	readonly partial: string | null;
+}
+
+const answer = (request: Request, response: Pick<HttpResponse, "status"> & { data: unknown }) => {
 	const page = (() => {
 		try {
 			return (typeof response.data === "string" ? JSON.parse(response.data) : response.data) as {
@@ -71,9 +78,37 @@ const answer = (response: Pick<HttpResponse, "status"> & { data: unknown }) => {
 	]);
 };
 
-http.onRequest((config) => {
+/** What the panel does with one request's outcome. */
+export interface Tracked {
+	readonly response: (response: HttpResponse) => void;
+	readonly error: (error: unknown) => void;
+}
+
+// `inner` with each request's outcome handed to what `open` made of that
+// request: paired by the call itself, never by arrival order (concurrent
+// partial reloads answer in any order). `undefined` → not tracked.
+export const tracking = (
+	inner: HttpClient,
+	open: (config: HttpRequestConfig) => Tracked | undefined,
+): HttpClient => ({
+	request: (config) => {
+		const tracked = open(config);
+		return tracked === undefined
+			? inner.request(config)
+			: inner.request(config).then(
+					(response) => (tracked.response(response), response),
+					(error: unknown) => {
+						tracked.error(error);
+						throw error;
+					},
+				);
+	},
+});
+
+// The request line, and the handlers of its outcome.
+const open = (config: HttpRequestConfig): Tracked | undefined => {
 	const list = document.querySelector("#wire ol");
-	if (list === null || header(config.headers, "X-Inertia") === null) return config;
+	if (list === null || header(config.headers, "X-Inertia") === null) return undefined;
 	const method = config.method.toUpperCase();
 	const partial = header(config.headers, "X-Inertia-Partial-Data");
 	const purpose = header(config.headers, "Purpose") === "prefetch" ? "prefetch" : "";
@@ -89,19 +124,14 @@ http.onRequest((config) => {
 		),
 	);
 	list.append(entry);
-	pending.push({ entry, method, partial });
-	return config;
-});
-http.onResponse((response) => {
-	answer(response);
-	return response;
-});
-http.onError((error) => {
-	if (error instanceof HttpResponseError) answer(error.response);
-	else
-	{
-		const request = pending.shift();
-		if (request !== undefined)
-			after(request.entry, [line([["note", error instanceof HttpCancelledError ? "cancelled" : "network error"]])]);
-	}
-});
+	const request = { entry, method, partial };
+	return {
+		response: (response) => answer(request, response),
+		error: (error) =>
+			error instanceof HttpResponseError
+				? answer(request, error.response)
+				: after(entry, [line([["note", error instanceof HttpCancelledError ? "cancelled" : "network error"]])]),
+	};
+};
+
+if (typeof document !== "undefined") http.setClient(tracking(http.getClient(), open));
