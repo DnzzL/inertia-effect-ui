@@ -303,11 +303,11 @@ export const startServer = (port = 0, ssr?: string): Promise<{ server: Server; u
 			const errors: Record<string, string> = {};
 			const email = str(body["email"]);
 			if (str(body["name"]).trim() === "") errors["name"] = "The name field is required.";
-			if (!/^\S+@\S+\.\S+$/.test(email)) errors["email"] = "The email must be a valid email address.";
+			if (!/^\S+@\S+\.\S+$/.test(email)) errors["email"] = "Enter a full email address, like ada@example.com.";
 			else if (users.has(email)) errors["email"] = "The email has already been taken.";
-			if (str(body["password"]).length < 8) errors["password"] = "The password must be at least 8 characters.";
+			if (str(body["password"]).length < 8) errors["password"] = "Use at least 8 characters for the password.";
 			else if (body["password"] !== body["password_confirmation"])
-				errors["password"] = "The password confirmation does not match.";
+				errors["password"] = "Type the same password in both fields.";
 			if (Object.keys(errors).length > 0) return invalid(errors);
 			const u: User = {
 				name: str(body["name"]),

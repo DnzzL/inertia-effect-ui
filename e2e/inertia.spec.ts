@@ -29,7 +29,7 @@ test("register (validation errors), login, create a page, partial reload, logout
 	await page.getByLabel("Email").fill("not-an-email");
 	await page.getByLabel("Password", { exact: true }).fill("short");
 	await page.getByLabel("Confirm password").fill("different");
-	await page.getByRole("button", { name: "Register" }).click();
+	await page.getByRole("button", { name: "Create account" }).click();
 	await expect(page.getByRole("alert").first()).toBeVisible();
 	expect(await page.getByRole("alert").count()).toBeGreaterThan(0);
 	await expect(page.getByLabel("Name")).toHaveValue("Ada");
@@ -39,17 +39,17 @@ test("register (validation errors), login, create a page, partial reload, logout
 	await page.getByLabel("Email").fill(email);
 	await page.getByLabel("Password", { exact: true }).fill("correct horse");
 	await page.getByLabel("Confirm password").fill("correct horse");
-	await page.getByRole("button", { name: "Register" }).click();
+	await page.getByRole("button", { name: "Create account" }).click();
 	await expect(page).toHaveURL(/\/w\/.+\/pages$/);
 	const list = page.getByRole("list", { name: "Pages" });
 
 	// Validation error on the page form (302 back + props.errors).
-	await page.getByRole("button", { name: "Add" }).click();
+	await page.getByRole("button", { name: "Create page" }).click();
 	await expect(page.getByRole("alert")).toBeVisible();
 
 	// Create a page; the redirect back refreshes the tree.
 	await page.getByLabel("Title").fill("Root");
-	await page.getByRole("button", { name: "Add" }).click();
+	await page.getByRole("button", { name: "Create page" }).click();
 	await expect(list.getByText("Root")).toBeVisible();
 	await expect(page.getByLabel("Title")).toHaveValue("");
 

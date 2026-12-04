@@ -8,9 +8,9 @@
 
 For teams with an Inertia server (Laravel, Laravel Go, any v3 adapter) who want an Effect UI front end instead of React, Vue or Svelte.
 
-![Demo of example/ on the fake server: the server-rendered login page with the app's JavaScript blocked, then hydrated; a link visit to the register page without a full reload; the server's per-field validation errors, then a successful submit redirecting to the workspace; a partial reload fetching only the stats prop.](docs/assets/demo.gif)
+![Demo of example/ on the fake server. Left, the app; right, a panel listing each request the client sends and the server's answer. The login page shows from the server's HTML with the app's JavaScript blocked, then hydrates; a link click to the register page sends one GET; the form comes back with per-field errors, then succeeds and redirects to the workspace; a page is created; Load stats sends a partial reload asking only for the stats prop](docs/assets/demo.gif)
 
-[Video (WebM)](docs/assets/demo.webm) · [how it is recorded](docs/demo.md)
+Also as a [WebM video](docs/assets/demo.webm); [how it is recorded](docs/demo.md).
 
 > **Experimental**: the API may change. Not published on npm.
 

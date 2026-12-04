@@ -1,3 +1,4 @@
+import "./wire.ts";
 import { Effect, Layer } from "effect";
 import { App } from "./App.ts";
 import { Inertia, InertiaApp } from "../src/index.ts";

@@ -64,7 +64,7 @@ export const AuthScreenNoDeps = Html.component({
 							h.button
 								.attr("type", "submit")
 								.attr("disabled", form.processing ? "" : undefined)
-								.children(login ? "Log in" : "Register"),
+								.children(login ? "Log in" : "Create account"),
 						),
 			}),
 			Link(h, {

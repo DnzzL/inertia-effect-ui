@@ -16,7 +16,7 @@ Inertia v3 client adapter for Effect UI (`effect/ui`, effect 4.2). Experimental,
 ## Layout
 
 - `src/`: the library. `index.ts` and `server.ts` are the only entries.
-- `example/`: an app using every feature, against the fake server. `example/ssr.ts`: its SSR server.
+- `example/`: an app using every feature, against the fake server. `example/ssr.ts`: its SSR server. `example/wire.ts` + `style.css`: the demo look and request panel (fonts in `example/fonts/`, OFL).
 - `examples/`: `client/` on real Laravel PHP / Laravel Go servers, `checklist.spec.ts`.
 - `test/`: Vitest. `fakeInertia.ts` stubs the `Inertia` service; `fixtures/server.ts` is the fake protocol server.
 - `e2e/`: Playwright specs against `example/`.

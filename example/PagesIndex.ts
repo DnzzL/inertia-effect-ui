@@ -77,7 +77,7 @@ export const PagesIndexNoDeps = Html.component({
 					.attr("type", "button")
 					.attr("aria-label", `Trash ${page.title}`)
 					.on("click", IndexMessage.ClickedTrash({ id: page.id }))
-					.children("trash"),
+					.children("Trash"),
 				page.children.length > 0 && h.ul.children(...page.children.map(node)),
 			);
 		return h.main.class("card wide").children(
@@ -103,7 +103,7 @@ export const PagesIndexNoDeps = Html.component({
 								.children("Cancel"),
 						]
 					: [
-							stats !== undefined && h.span.children(`${stats.count} pages `),
+							stats !== undefined && h.span.children(`${stats.count} ${stats.count === 1 ? "page" : "pages"} `),
 							h.button
 								.attr("type", "button")
 								.on("click", IndexMessage.ClickedLoadStats())
@@ -129,8 +129,10 @@ export const PagesIndexNoDeps = Html.component({
 				},
 				view: (form) =>
 					form.root(h.form.attr("aria-label", "New page")).children(
-						form.field(h.input.attr("aria-label", "Title").attr("placeholder", "New page"), "title"),
-						h.button.attr("type", "submit").children("Add"),
+						form.field(h.input.attr("aria-label", "Title").attr("placeholder", "Page title"), "title"),
+						h.button.attr("type", "submit").children("Create page"),
+						// Live region always there, so the success is announced.
+						h.p.class("toast").attr("aria-live", "polite").children(form.wasSuccessful ? "Page created" : ""),
 						form.error("title") !== undefined &&
 							h.p.class("error").attr("role", "alert").children(form.error("title")),
 					),

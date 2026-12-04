@@ -7,7 +7,7 @@ const signIn = async (page: Page, query = "") => {
 	await page.getByLabel("Email").fill(`ada${Date.now()}${Math.random()}@example.com`);
 	await page.getByLabel("Password", { exact: true }).fill("correct horse");
 	await page.getByLabel("Confirm password").fill("correct horse");
-	await page.getByRole("button", { name: "Register" }).click();
+	await page.getByRole("button", { name: "Create account" }).click();
 	await expect(page).toHaveURL(/\/w\/.+\/pages$/);
 	await page.getByRole("link", { name: "Profile" }).click();
 	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();

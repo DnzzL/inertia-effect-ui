@@ -11,14 +11,14 @@ const caption = (page: Page, text: string) =>
 			bar = document.createElement("div");
 			bar.id = "demo-caption";
 			bar.style.cssText =
-				"position:fixed;left:0;right:0;bottom:0;padding:12px 20px;font:600 20px system-ui;" +
-				"background:#111;color:#fff;z-index:9999";
+				"position:fixed;left:0;right:0;bottom:0;padding:14px 56px;font:600 20px/1.4 Inter,system-ui,sans-serif;" +
+				"background:#101828;color:#fff;z-index:9999";
 			document.body.append(bar);
 		}
 		bar.textContent = text;
 	}, text);
 
-// Video has no cursor: outline the target (only it), pause, click.
+// Video has no cursor: outline the target (only it), pause, click, unmark.
 const click = async (page: Page, target: ReturnType<Page["getByRole"]>) => {
 	await target.evaluate((el: HTMLElement) => {
 		for (const old of document.querySelectorAll<HTMLElement>("[data-demo-target]")) {
@@ -26,10 +26,18 @@ const click = async (page: Page, target: ReturnType<Page["getByRole"]>) => {
 			delete old.dataset["demoTarget"];
 		}
 		el.dataset["demoTarget"] = "";
-		el.style.outline = "3px solid #f59e0b";
+		el.style.outline = "3px solid #ffb020";
 	});
 	await page.waitForTimeout(700);
 	await target.click();
+	// The node may be reused for the next state (Load stats → Cancel): unmark it.
+	await page.waitForTimeout(250);
+	await page.evaluate(() => {
+		for (const old of document.querySelectorAll<HTMLElement>("[data-demo-target]")) {
+			old.style.outline = "";
+			delete old.dataset["demoTarget"];
+		}
+	});
 };
 
 const type = (target: ReturnType<Page["getByLabel"]>, text: string) =>
@@ -40,15 +48,6 @@ test("demo", async ({ browser }) => {
 		viewport: { width: 1280, height: 720 },
 		recordVideo: { dir: "test-results/demo", size: { width: 1280, height: 720 } },
 	});
-	// The video ignores deviceScaleFactor: zoom like the browser's Ctrl+ so the text reads.
-	// Set as soon as the parser inserts <html>, before the first paint.
-	await context.addInitScript(() =>
-		new MutationObserver((_, observer) => {
-			if (!document.documentElement) return;
-			document.documentElement.style.zoom = "1.6";
-			observer.disconnect();
-		}).observe(document, { childList: true }),
-	);
 	const page = await context.newPage();
 
 	// 1. SSR: the app's script blocked, the server's HTML alone.
@@ -56,7 +55,7 @@ test("demo", async ({ browser }) => {
 	await page.goto("/login");
 	await expect(page.locator("#app")).toHaveAttribute("data-server-rendered", "true");
 	await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
-	await caption(page, "1 · App JS blocked: the server-rendered HTML alone");
+	await caption(page, "JavaScript blocked: the server's HTML already shows the page");
 	await page.waitForTimeout(3500);
 
 	// 2. Hydration: the server's nodes adopted, none removed (as e2e/ssr.spec.ts).
@@ -79,45 +78,45 @@ test("demo", async ({ browser }) => {
 			return { same: w.serverH1 !== undefined && w.serverH1 === document.querySelector("#app h1"), removed: w.removed };
 		}),
 	).toEqual({ same: true, removed: [] });
-	await caption(page, "2 · App JS on: hydrates the server's HTML, no node rebuilt");
+	await caption(page, "JavaScript on: the app hydrates that HTML, no node rebuilt");
 	await page.waitForTimeout(2500);
 
 	// 3. Link: a client-side visit, no full reload (the window marker survives).
 	await page.evaluate(() => ((window as unknown as { demo: boolean }).demo = true));
-	await caption(page, "3 · Link: client-side visit, no full page reload");
+	await caption(page, "A link click: one JSON request, no page reload");
 	await click(page, page.getByRole("link", { name: "Create an account" }));
 	await expect(page).toHaveURL(/\/register$/);
 	expect(await page.evaluate(() => (window as unknown as { demo?: boolean }).demo)).toBe(true);
 	await page.waitForTimeout(1500);
 
 	// 4. Form: the server's validation errors, then success.
-	await caption(page, "4 · Form: the server's validation errors, per field");
+	await caption(page, "The server rejects the form: each error under its field");
 	await type(page.getByLabel("Name"), "Ada");
 	await type(page.getByLabel("Email"), "ada@example");
 	await type(page.getByLabel("Password", { exact: true }), "short");
-	await click(page, page.getByRole("button", { name: "Register" }));
+	await click(page, page.getByRole("button", { name: "Create account" }));
 	await expect(page.getByRole("alert")).toHaveCount(2);
 	await page.waitForTimeout(3000);
 
-	await caption(page, "5 · Fixed and resubmitted: the server redirects");
+	await caption(page, "Fixed and sent again: the server redirects to the workspace");
 	await page.getByLabel("Email").fill("");
 	await type(page.getByLabel("Email"), `ada${Date.now()}@example.com`);
 	await page.getByLabel("Password", { exact: true }).fill("");
 	await type(page.getByLabel("Password", { exact: true }), "correct horse");
 	await type(page.getByLabel("Confirm password"), "correct horse");
-	await click(page, page.getByRole("button", { name: "Register" }));
+	await click(page, page.getByRole("button", { name: "Create account" }));
 	await expect(page).toHaveURL(/\/w\/.+\/pages$/);
 	await type(page.getByLabel("Title"), "Roadmap");
-	await click(page, page.getByRole("button", { name: "Add" }));
+	await click(page, page.getByRole("button", { name: "Create page" }));
 	await expect(page.getByRole("list", { name: "Pages" }).getByText("Roadmap")).toBeVisible();
 	await page.waitForTimeout(1500);
 
 	// 6. Partial reload: only the `stats` prop is asked for.
-	await caption(page, `6 · Partial reload: only the "stats" prop is fetched`);
+	await caption(page, "A partial reload: the client asks for the stats prop only");
 	const partial = page.waitForRequest((r) => r.headers()["x-inertia-partial-data"] === "stats");
 	await click(page, page.getByRole("button", { name: "Load stats" }));
 	await partial;
-	await expect(page.getByRole("region", { name: "Stats" })).toContainText("1 pages");
+	await expect(page.getByRole("region", { name: "Stats" })).toContainText(/\b1 page\b/);
 	expect(await page.evaluate(() => (window as unknown as { demo?: boolean }).demo)).toBe(true);
 	await page.waitForTimeout(3000);
 
