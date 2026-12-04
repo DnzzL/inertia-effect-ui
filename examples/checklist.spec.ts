@@ -32,6 +32,15 @@ test("clicking a Link swaps the component without a full page reload", async ({ 
 	expect(await marked(page)).toBe(true);
 });
 
+// Not in the official checklist: Inertia's persistent layouts.
+test("the persistent layout survives a visit: typed text kept, the screen swapped", async ({ page }) => {
+	await page.goto("/");
+	await page.getByLabel("Notes").fill("kept");
+	await page.getByRole("link", { name: "Contact" }).click();
+	await expect(page.getByRole("heading", { name: "Contact" })).toBeVisible();
+	await expect(page.getByLabel("Notes")).toHaveValue("kept");
+});
+
 test("the title follows the page: its own title through the title callback", async ({ page }) => {
 	await page.goto("/");
 	await expect(page).toHaveTitle("Home - Example");
