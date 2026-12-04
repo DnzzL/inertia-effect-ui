@@ -17,7 +17,7 @@ Open limits of the adapter, beyond the unsupported features listed in the [READM
 - `flashes` only reports flash data that came with a page: `router.flash()` on the client is not covered.
 - `poll` is proven by e2e only (`router.poll` needs a DOM), as the rest of `Inertia`.
 - `Link` prefetches on `pointerenter` only: no keyboard focus prefetch (not checked against the official adapters).
-- `Form`: no `transform`, `setError`/`clearErrors`, `recentlySuccessful`, Precognition; `field` binds `<input>` only (no `<textarea>`/`<select>`), values are strings, Files or null (no checkbox booleans, no arrays).
+- `Form`: no `recentlySuccessful`, Precognition, `<select multiple>` (effect/ui's `change` carries one value), nested values (`user.name`, arrays of objects: the values are flat; `transform` can nest what is sent). `setError` is the `errors` prop, not a call: the owner keeps them in its Model, the form can't drop them (`clearErrors`, `reset` and a submit clear the server's only).
 - `Form` state exposes accessors (`value(name)`, `error(name)`), not records: a record in a headless component's parts makes effect/ui infer its requirements as `unknown`.
 - With `errorDialog: false`, a fire-and-forget `Visit`/`Link` that hits a non-Inertia error shows nothing: its error is ignored.
 - Upload progress is proven by e2e with an 8 MB file on localhost; small uploads may finish before a progress render.

@@ -91,6 +91,7 @@ Trimmed from [`examples/client/`](examples/client), which runs against real Lara
 |---|---|---|---|
 | First render from `<script data-page>`, `X-Inertia` visits, history, scroll | ✓ | `Inertia`, `InertiaApp`, `Link` | `e2e/inertia.spec.ts`, `test/Link.test.ts` |
 | Validation errors, error bags, file uploads, upload progress | ✓ | `Form`, `ValidationError` | `e2e/forms.spec.ts`, `test/Form.test.ts` |
+| Form helper: `transform`, `setError`/`clearErrors`, `<textarea>`, `<select>`, checkbox (boolean or group), radio | ✓ | `Form` (`transform`, `errors`, `clearErrors`, `field`) | `e2e/forms.spec.ts`, `test/Form.test.ts`, `examples/checklist.spec.ts` |
 | Partial reloads (`only`/`except`, dot paths, `reset`), optional and always props | ✓ | `Reload`, `VisitInput` | `e2e/partial.spec.ts`, `test/Visit.test.ts` |
 | Asset version change (409 + `X-Inertia-Location`), `X-Inertia-Redirect` | ✓ | core | `e2e/forms.spec.ts` |
 | Deferred, merge, once props, infinite scroll, polling, flash data, big integers | ✓ | core, `InfiniteScroll`, `poll`, `flashes` | `e2e/feed.spec.ts`, `test/InfiniteScroll.test.ts` |

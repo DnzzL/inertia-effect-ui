@@ -83,7 +83,7 @@ const FIELDS = [
 	["email", "Email"],
 ] as const;
 
-// Contact: the server validates, redirects back with props.errors on failure,
+// Contact: text inputs, a select, a textarea and a checkbox. The server validates, redirects back with props.errors on failure,
 // to / on success.
 export const Contact = Html.component({
 	name: "Contact",
@@ -99,7 +99,10 @@ export const Contact = Html.component({
 		h.main.children(
 			h.h1.children("Contact"),
 			Form(h, {
-				props: { action: "/contact", defaults: { name: "", email: "" } },
+				props: {
+					action: "/contact",
+					defaults: { name: "", email: "", topic: "", message: "", terms: false },
+				},
 				view: (form) =>
 					form.root(h.form.attr("aria-label", "Contact")).children(
 						...FIELDS.map(([name, label]) =>
@@ -108,6 +111,19 @@ export const Contact = Html.component({
 								form.error(name) !== undefined &&
 									h.p.attr("role", "alert").children(form.error(name)),
 							),
+						),
+						h.div.children(
+							form.field(h.select.attr("aria-label", "Topic"), "topic").children(
+								h.option.attr("value", "").children("Choose a topic"),
+								h.option.attr("value", "sales").children("Sales"),
+								h.option.attr("value", "support").children("Support"),
+							),
+							form.error("topic") !== undefined && h.p.attr("role", "alert").children(form.error("topic")),
+						),
+						form.field(h.textarea.attr("aria-label", "Message"), "message"),
+						h.div.children(
+							h.label.children(form.field(h.input.attr("type", "checkbox"), "terms"), " I accept the terms"),
+							form.error("terms") !== undefined && h.p.attr("role", "alert").children(form.error("terms")),
 						),
 						h.button
 							.attr("type", "submit")
@@ -161,7 +177,7 @@ createServer((page) => Effect.runPromise(render(App, page)), 13714);
 | Feature | API | Proven by |
 |---|---|---|
 | First render, `X-Inertia` visits, history, scroll | `Inertia`, `InertiaApp`, `Link` | `e2e/inertia.spec.ts`, `test/Link.test.ts` |
-| Validation errors, error bags, file uploads, progress | `Form`, `ValidationError` | `e2e/forms.spec.ts`, `test/Form.test.ts` |
+| Validation errors, error bags, file uploads, progress, `transform`, `setError`/`clearErrors`, textarea/select/checkbox/radio | `Form`, `ValidationError` | `e2e/forms.spec.ts`, `test/Form.test.ts` |
 | Partial reloads (`only`/`except`, dot paths, `reset`), optional and always props | `Reload`, `Visit` | `e2e/partial.spec.ts`, `test/Visit.test.ts` |
 | Asset version 409, `X-Inertia-Redirect` | core | `e2e/forms.spec.ts` |
 | Deferred, merge, once props, infinite scroll, polling, flash data, BigInts | core, `InfiniteScroll`, `poll`, `flashes` (members of the `Inertia` service: `(yield* Inertia).poll(…)`) | `e2e/feed.spec.ts`, `test/InfiniteScroll.test.ts` |
@@ -231,6 +247,68 @@ export const App = InertiaApp.make(
 
 Home → Contact keeps AppLayout (same component at depth 0, props updated). A different component at that depth, or none, remounts it and every layout inside. Core resets a `scroll-region` on each visit, as with the official adapters: a sidebar keeping its scroll is a plain overflowing element. No `setLayoutProps`.
 
+## Forms
+
+Inertia's form helper, headless. `field` binds by the element: text `<input>`, `<textarea>`, `<select>` → a string; checkbox → a boolean, or, with a `string[]` value, its `value` attribute toggled in the array (checkbox group); radio → its `value`; file → a `File`. No `<select multiple>`. `transform` shapes what is sent (the values stay). `setError` is the `errors` prop: errors the screen keeps in its Model, shown over the server's until it drops them; `clearErrors(builder, ...names)` clears the server's.
+
+```ts
+// Preferences.ts
+import { Schema } from "effect";
+import { Component, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Form, FormSubmit } from "inertia-effect-ui";
+
+const Message = UiSchema.TaggedEnum({ ClickedCheck: { topics: Schema.Array(Schema.String) } });
+
+export const Preferences = Html.component({
+	name: "Preferences",
+	model: Schema.Struct({ errors: Schema.Record(Schema.String, Schema.String) }),
+	message: Message,
+	restore: false,
+}).make({
+	init: () => ({ errors: {} }),
+	update: {
+		// setError: the screen's own check, shown by form.error("topics").
+		ClickedCheck: ($, { topics }) =>
+			$.evolve({ errors: topics.length > 2 ? { topics: "Pick at most two topics." } : {} }),
+	},
+	view: (h, model) =>
+		Form(h, {
+			props: {
+				action: "/preferences",
+				defaults: { bio: "", timezone: "UTC", newsletter: false, topics: [] },
+				errors: model.errors,
+				transform: (values) => ({ ...values, bio: String(values["bio"]).trim() }),
+			},
+			view: (form) =>
+				form.root(h.form).children(
+					form.field(h.textarea.attr("aria-label", "Bio"), "bio"),
+					form.field(h.select.attr("aria-label", "Timezone"), "timezone").children(
+						h.option.attr("value", "UTC").children("UTC"),
+						h.option.attr("value", "Europe/Paris").children("Paris"),
+					),
+					h.label.children(form.field(h.input.attr("type", "checkbox"), "newsletter"), " Newsletter"),
+					...["php", "go", "rust"].map((topic) =>
+						h.label.key(topic).children(
+							form.field(h.input.attr("type", "checkbox").attr("value", topic), "topics"),
+							` ${topic}`,
+						),
+					),
+					form.error("topics") !== undefined && h.p.attr("role", "alert").children(form.error("topics")),
+					h.button
+						.attr("type", "button")
+						.on("click", (_) => {
+							const topics = form.value("topics");
+							return Message.ClickedCheck({ topics: Array.isArray(topics) ? topics : [] });
+						})
+						.children("Check"),
+					form.clearErrors(h.button.attr("type", "button")).children("Clear errors"),
+					h.button.attr("type", "submit").children("Save"),
+				),
+		}),
+}).pipe(Component.provide([FormSubmit.layer]));
+```
+
 ## Load when visible
 
 Inertia's `<WhenVisible>`, headless. The server sends the prop only when asked (`Inertia::optional`); in view, the sentinel reloads it (`only: [data]`).
@@ -298,7 +376,7 @@ export const save = (name: string) =>
 - **Shared data** arrives merged into `page.props`: declare it in each screen's props Schema (`appName` above). Undeclared props are ignored; a prop the Schema requires but the page lacks → the screen shows an alert instead of rendering.
 - **Optional, deferred props**: declare with `Schema.optional`, draw a fallback while `undefined`.
 - **Layers**: each screen provides the layers of the Commands it and its children run; effect/ui services don't flow down. `Link` needs `Visit.layer` + `Prefetch.layer`, `Form` `FormSubmit.layer`, `InfiniteScroll` `ScrollLoad.layer`, `WhenVisible` and `Reload.make` `Reload.layer`. Two `Form`s or `Link`s in one view each need a `key`.
-- **`Form`**: binds `<input>` only (no `<textarea>`/`<select>`), values are strings, `File`s or null; no `transform`, `setError`.
+- **`Form`**: no `<select multiple>`, `recentlySuccessful` or Precognition. `setError` is the `errors` prop (the screen's Model), not a call; `clearErrors` and `reset` clear the server's errors only.
 - **`Inertia.layer`** builds once per page load: core has no teardown, a second build (HMR, a second app) stacks progress listeners.
 - **SSR**: no Command, Subscription or router runs on the server: deferred props render their fallback, polls start on the client. `htmlAttributes`/`bodyAttributes` are dropped.
 - **Head** (Inertia's `<Head>`): a screen's `head` option, `[Head.title(…), HtmlHead.meta({ name, content, key }), HtmlHead.link({ rel, href })]` (`Head` from `effect/ui`, `HtmlHead` from `effect/ui/html`; `key` = `head-key`). A visit swaps the tags, SSR renders them. Shell tags with `data-inertia` are not adopted: keep defaults out of the root template. `serverHead` (Laravel Go's `head` prop) not followed.

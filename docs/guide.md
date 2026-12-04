@@ -111,6 +111,23 @@ Form(h, {
 			form.reset(h.button.attr("type", "button")).children("Reset"),
 		),
 })
+// textarea, select, checkbox (a boolean; with a string[] value, a group), radio; transform, setError.
+Form(h, {
+	props: {
+		action: "/preferences",
+		defaults: { bio: "", timezone: "UTC", newsletter: false, topics: [] },
+		errors: model.errors, // the screen's own errors (setError), shown over the server's
+		transform: (values) => ({ ...values, bio: String(values["bio"]).trim() }), // what is sent
+	},
+	view: (form) =>
+		form.root(h.form).children(
+			form.field(h.textarea, "bio"),
+			form.field(h.select, "timezone").children(h.option.attr("value", "UTC").children("UTC")),
+			form.field(h.input.attr("type", "checkbox"), "newsletter"),
+			form.field(h.input.attr("type", "checkbox").attr("value", "php"), "topics"),
+			form.clearErrors(h.button.attr("type", "button"), "bio").children("Clear"),
+		),
+})
 // A scroll prop (Inertia::scroll), page by page: the sentinel loads the next page once in view,
 // the button the previous one; core appends or prepends it to the screen's `posts` prop.
 InfiniteScroll(h, {
