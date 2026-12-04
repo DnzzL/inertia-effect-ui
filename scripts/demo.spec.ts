@@ -18,9 +18,16 @@ const caption = (page: Page, text: string) =>
 		bar.textContent = text;
 	}, text);
 
-// Video has no cursor: outline the target, pause, click.
+// Video has no cursor: outline the target (only it), pause, click.
 const click = async (page: Page, target: ReturnType<Page["getByRole"]>) => {
-	await target.evaluate((el: HTMLElement) => (el.style.outline = "3px solid #f59e0b"));
+	await target.evaluate((el: HTMLElement) => {
+		for (const old of document.querySelectorAll<HTMLElement>("[data-demo-target]")) {
+			old.style.outline = "";
+			delete old.dataset["demoTarget"];
+		}
+		el.dataset["demoTarget"] = "";
+		el.style.outline = "3px solid #f59e0b";
+	});
 	await page.waitForTimeout(700);
 	await target.click();
 };
@@ -34,8 +41,13 @@ test("demo", async ({ browser }) => {
 		recordVideo: { dir: "test-results/demo", size: { width: 1280, height: 720 } },
 	});
 	// The video ignores deviceScaleFactor: zoom like the browser's Ctrl+ so the text reads.
+	// Set as soon as the parser inserts <html>, before the first paint.
 	await context.addInitScript(() =>
-		document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.zoom = "1.6")),
+		new MutationObserver((_, observer) => {
+			if (!document.documentElement) return;
+			document.documentElement.style.zoom = "1.6";
+			observer.disconnect();
+		}).observe(document, { childList: true }),
 	);
 	const page = await context.newPage();
 
@@ -47,11 +59,27 @@ test("demo", async ({ browser }) => {
 	await caption(page, "1 · App JS blocked: the server-rendered HTML alone");
 	await page.waitForTimeout(3500);
 
-	// 2. Hydration: same page, now live.
+	// 2. Hydration: the server's nodes adopted, none removed (as e2e/ssr.spec.ts).
+	await page.addInitScript(() => {
+		const w = window as unknown as { serverH1?: Element | undefined; removed: string[] };
+		w.removed = [];
+		new MutationObserver((records) => {
+			for (const r of records) {
+				for (const n of r.removedNodes) if (n instanceof Element) w.removed.push(n.outerHTML.slice(0, 80));
+				w.serverH1 ??= document.querySelector("#app h1") ?? undefined;
+			}
+		}).observe(document, { childList: true, subtree: true });
+	});
 	await page.unroute("**/example/main.ts");
 	await page.reload();
 	await page.waitForLoadState("networkidle");
-	await caption(page, "2 · App JS on: hydrates the server's HTML");
+	expect(
+		await page.evaluate(() => {
+			const w = window as unknown as { serverH1?: Element; removed: string[] };
+			return { same: w.serverH1 !== undefined && w.serverH1 === document.querySelector("#app h1"), removed: w.removed };
+		}),
+	).toEqual({ same: true, removed: [] });
+	await caption(page, "2 · App JS on: hydrates the server's HTML, no node rebuilt");
 	await page.waitForTimeout(2500);
 
 	// 3. Link: a client-side visit, no full reload (the window marker survives).
@@ -85,7 +113,7 @@ test("demo", async ({ browser }) => {
 	await page.waitForTimeout(1500);
 
 	// 6. Partial reload: only the `stats` prop is asked for.
-	await caption(page, "6 · Partial reload: only the `stats` prop is fetched");
+	await caption(page, `6 · Partial reload: only the "stats" prop is fetched`);
 	const partial = page.waitForRequest((r) => r.headers()["x-inertia-partial-data"] === "stats");
 	await click(page, page.getByRole("button", { name: "Load stats" }));
 	await partial;
