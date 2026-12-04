@@ -15,7 +15,8 @@
 //   GET /feed       → deferred props in groups (activity, trending), merge/prepend by the scroll
 //                     merge intent with matchPropsOn (posts.id), scrollProps (?page=), X-Inertia-Reset,
 //                     deepMergeProps (metrics), a BigInt (preserveBigIntegers), once props (categories,
-//                     skipped on X-Inertia-Except-Once-Props), flash (POST /feed/posts)
+//                     skipped on X-Inertia-Except-Once-Props), flash (POST /feed/posts), an optional
+//                     prop loaded when visible (suggestions)
 //   SSR             → with an SSR server (`ssr`, INERTIA_SSR_URL), the HTML holds its {head, body}
 //                     (POST /render); unreachable or failing (cookie ssr=down) → client-side HTML
 //   history         → signed-in pages encryptHistory; the page after logout clearHistory
@@ -427,6 +428,9 @@ export const startServer = (port = 0, ssr?: string): Promise<{ server: Server; u
 							},
 						},
 						once: { categories: () => ["News", "Tech"] },
+						optional: {
+							suggestions: async () => (await sleep(300), ["Grace", "Alan", "Barbara", "Edsger"]),
+						},
 						page: {
 							// Merged unless reset; the previous page is prepended (the client's
 							// merge intent). Listed only when sent, as Laravel does: core would

@@ -39,6 +39,28 @@ test("deferred props: each group loads by its own partial reload, after the page
 	expect(deferred.sort()).toEqual(["activity", "trending"]);
 });
 
+test("when visible: suggestions load once scrolled into view, not before, and once", async ({ page }) => {
+	// Short: the section starts below the fold.
+	await page.setViewportSize({ width: 1280, height: 300 });
+	const sent = record(page);
+	await openFeed(page);
+	const asked = () => sent.filter((h) => h["x-inertia-partial-data"] === "suggestions").length;
+	const follow = page.getByRole("region", { name: "Who to follow" });
+	// The slow deferred group (800 ms) done: time enough for a wrong load.
+	await expect(page.getByRole("region", { name: "Trending" })).toContainText("#effect");
+	await expect(follow).toContainText("Loading who to follow…");
+	expect(asked()).toBe(0);
+
+	await follow.scrollIntoViewIfNeeded();
+	await expect(follow).toContainText("Grace");
+	expect(asked()).toBe(1);
+	// Out of view and back: loaded, not asked again.
+	await page.evaluate(() => window.scrollTo(0, 0));
+	await follow.scrollIntoViewIfNeeded();
+	await page.waitForTimeout(500);
+	expect(asked()).toBe(1);
+});
+
 test("infinite scroll: next page appended on scroll, previous prepended; refresh matched by id; reset starts over", async ({
 	page,
 }) => {

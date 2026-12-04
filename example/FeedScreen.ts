@@ -11,6 +11,7 @@ import {
 	Reload,
 	ScrollLoad,
 	Visit,
+	WhenVisible,
 } from "../src/index.ts";
 
 const FeedMessage = UiSchema.TaggedEnum({
@@ -21,8 +22,9 @@ const FeedMessage = UiSchema.TaggedEnum({
 
 // Feed/Index: every kind of prop of the protocol's later half. Posts come
 // page by page (scroll prop, merged by id); activity and trending are
-// deferred, in two groups; metrics are polled and deep-merged, their views a
-// BigInt; categories are a once prop; publishing flashes a toast.
+// deferred, in two groups; suggestions load once scrolled into view
+// (WhenVisible); metrics are polled and deep-merged, their views a BigInt;
+// categories are a once prop; publishing flashes a toast.
 export const FeedScreen = Html.component({
 	name: "FeedScreen",
 	props: Schema.Struct({
@@ -35,6 +37,8 @@ export const FeedScreen = Html.component({
 		// Deferred: undefined until core's reload for their group answers.
 		activity: Schema.optional(Schema.Array(Schema.String)),
 		trending: Schema.optional(Schema.Array(Schema.String)),
+		// Optional: sent only when WhenVisible asks for it.
+		suggestions: Schema.optional(Schema.Array(Schema.String)),
 	}),
 	model: Schema.Struct({ toast: Schema.NullOr(Schema.String) }),
 	message: FeedMessage,
@@ -64,7 +68,7 @@ export const FeedScreen = Html.component({
 		),
 	],
 	view: (h, { toast }) => {
-		const { posts, metrics, categories, activity, trending } = h.props;
+		const { posts, metrics, categories, activity, trending, suggestions } = h.props;
 		const list = (label: string, items: ReadonlyArray<string> | undefined) =>
 			h.section.attr("aria-label", label).children(
 				h.h2.children(label),
@@ -85,6 +89,14 @@ export const FeedScreen = Html.component({
 			h.p.attr("aria-label", "Categories").children(categories.join(", ")),
 			list("Activity", activity),
 			list("Trending", trending),
+			WhenVisible(h, {
+				props: { data: "suggestions" },
+				view: (visible) =>
+					h.div.children(
+						list("Who to follow", visible.loaded ? suggestions : undefined),
+						!visible.loaded && visible.sentinel(h.div),
+					),
+			}),
 			Form(h, {
 				props: { action: "/feed/posts", defaults: { title: "" }, resetOnSuccess: true },
 				view: (form) =>
