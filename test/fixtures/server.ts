@@ -10,6 +10,8 @@
 //                     under errors[bag] with X-Inertia-Error-Bag
 //   raw errors      → 422 JSON (POST /profile/strict), 500 HTML (GET /crash), not Inertia
 //   uploads         → multipart/form-data (POST /profile with an avatar)
+//   non-text fields → POST /preferences: a string (bio, timezone, theme), a boolean (newsletter),
+//                     an array (topics), as JSON; errors for a long bio or an unknown topic
 //   partial reload  → X-Inertia-Partial-Data / -Except, dot-notated paths (workspace.name);
 //                     always props (errors, auth) kept, optional props (stats, slow) only when asked
 //   GET /feed       → deferred props in groups (activity, trending), merge/prepend by the scroll
@@ -41,6 +43,14 @@ interface User {
 	password: string;
 	slug: string;
 	pages: PageNode[];
+	preferences: Preferences;
+}
+interface Preferences {
+	bio: string;
+	timezone: string;
+	newsletter: boolean;
+	topics: string[];
+	theme: string;
 }
 interface Post {
 	id: number;
@@ -320,6 +330,7 @@ export const startServer = (port = 0, ssr?: string): Promise<{ server: Server; u
 				password: str(body["password"]),
 				slug: `ws-${nextId++}`,
 				pages: [],
+				preferences: { bio: "", timezone: "UTC", newsletter: false, topics: [], theme: "light" },
 			};
 			users.set(email, u);
 			s.user = u;
@@ -354,6 +365,7 @@ export const startServer = (port = 0, ssr?: string): Promise<{ server: Server; u
 				user: { name: user.name, avatar: user.avatar },
 				team: user.team,
 				pageCount: user.pages.length,
+				preferences: user.preferences,
 			});
 		if (method === "POST" && path === "/profile") {
 			const name = str(body["name"]).trim();
@@ -361,6 +373,21 @@ export const startServer = (port = 0, ssr?: string): Promise<{ server: Server; u
 			user.name = name;
 			const avatar = body["avatar"];
 			if (avatar instanceof File) user.avatar = { name: avatar.name, size: avatar.size };
+			return back();
+		}
+		if (method === "POST" && path === "/preferences") {
+			const topics = Array.isArray(body["topics"]) ? body["topics"].map(str) : [];
+			const errors: Record<string, string> = {};
+			if (str(body["bio"]).length > 80) errors["bio"] = "The bio may not be greater than 80 characters.";
+			if (topics.some((t) => !["php", "go", "rust"].includes(t))) errors["topics"] = "Pick a listed topic.";
+			if (Object.keys(errors).length > 0) return invalid(errors);
+			user.preferences = {
+				bio: str(body["bio"]),
+				timezone: str(body["timezone"]),
+				newsletter: body["newsletter"] === true,
+				topics,
+				theme: str(body["theme"]),
+			};
 			return back();
 		}
 		if (method === "POST" && path === "/team") {

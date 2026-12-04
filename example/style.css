@@ -82,7 +82,9 @@ main.card:not(.wide) form > * {
 	flex: 1 0 100%;
 }
 
-input {
+input,
+textarea,
+select {
 	box-sizing: border-box;
 	min-width: 16rem;
 	padding: 0.625rem 0.75rem;
@@ -94,6 +96,17 @@ input {
 }
 .field input {
 	width: 100%;
+}
+input[type="checkbox"],
+input[type="radio"] {
+	min-width: 0;
+}
+fieldset {
+	display: flex;
+	gap: 1rem;
+	margin: 0;
+	border: 1px solid var(--line);
+	border-radius: 6px;
 }
 input:has(+ .error) {
 	border-color: var(--error);

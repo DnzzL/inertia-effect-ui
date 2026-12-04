@@ -178,3 +178,50 @@ test("409 + X-Inertia-Location: a new asset version makes the next visit a hard 
 		await page.request.get("/__version");
 	}
 });
+
+test("preferences: textarea, select, checkbox, checkbox group, radio; transform trims; the screen's errors and clearErrors", async ({ page }) => {
+	await signIn(page);
+	const bodies: unknown[] = [];
+	page.on("request", (r) => {
+		if (r.method() === "POST" && new URL(r.url()).pathname === "/preferences") bodies.push(r.postDataJSON());
+	});
+	const form = page.getByRole("form", { name: "Preferences" });
+
+	// The server's errors: a long bio.
+	await form.getByLabel("Bio").fill("x".repeat(81));
+	await form.getByRole("button", { name: "Save preferences" }).click();
+	await expect(form.getByRole("alert")).toHaveText("The bio may not be greater than 80 characters.");
+	await form.getByRole("button", { name: "Clear errors" }).click();
+	await expect(form.getByRole("alert")).toHaveCount(0);
+
+	// The screen's own error (setError): three topics.
+	for (const topic of ["php", "go", "rust"]) await form.getByLabel(topic).check();
+	await form.getByRole("button", { name: "Check" }).click();
+	await expect(form.getByRole("alert")).toHaveText("Pick at most two topics.");
+	await form.getByLabel("go").uncheck();
+	await form.getByRole("button", { name: "Check" }).click();
+	await expect(form.getByRole("alert")).toHaveCount(0);
+
+	await form.getByLabel("Bio").fill("  Writes Go.  ");
+	await form.getByLabel("Timezone").selectOption("Europe/Paris");
+	await form.getByLabel("Newsletter").check();
+	await form.getByLabel("dark").check();
+	await form.getByRole("button", { name: "Save preferences" }).click();
+	await expect(form.getByRole("status")).toHaveText("Saved.");
+	expect(bodies.at(-1)).toEqual({
+		bio: "Writes Go.",
+		timezone: "Europe/Paris",
+		newsletter: true,
+		topics: ["php", "rust"],
+		theme: "dark",
+	});
+	await expect(page.getByLabel("Saved preferences")).toHaveText(
+		'"Writes Go.", Europe/Paris, newsletter on, php+rust, dark',
+	);
+	// The fields keep what was typed, the transform only shaped the request.
+	await expect(form.getByLabel("Bio")).toHaveValue("  Writes Go.  ");
+	await expect(form.getByLabel("Timezone")).toHaveValue("Europe/Paris");
+	await expect(form.getByLabel("Newsletter")).toBeChecked();
+	await expect(form.getByLabel("go")).not.toBeChecked();
+	await expect(form.getByLabel("dark")).toBeChecked();
+});
