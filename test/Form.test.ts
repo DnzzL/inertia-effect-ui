@@ -1,5 +1,5 @@
 import { Deferred, Effect, Schema, Stream } from "effect";
-import { Component } from "effect/ui";
+import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 import { expect, test } from "vitest";
@@ -196,5 +196,153 @@ test("resetOnSuccess: the values go back to the defaults after a success", async
 				expect(state(play)).toMatchObject({ name: "Ada", wasSuccessful: true });
 			}),
 		{ resetOnSuccess: true },
+	);
+});
+
+const PrefsMessage = UiSchema.TaggedEnum({ ClickedCheck: { topics: Schema.Array(Schema.String) } });
+
+// Fields beyond a text <input>, a transform, and the owner's errors (setError):
+// the owner keeps them in its Model, here from a check it runs on a click.
+const PrefsForm = Html.component({
+	name: "PrefsForm",
+	model: Schema.Struct({ errors: Schema.Record(Schema.String, Schema.String) }),
+	message: PrefsMessage,
+	restore: false,
+}).make({
+	init: () => ({ errors: {} }),
+	update: {
+		ClickedCheck: ($, { topics }) =>
+			$.evolve({ errors: topics.length > 1 ? { topics: "Pick one topic." } : {} }),
+	},
+	view: (h, model) =>
+		Form(h, {
+			props: {
+				action: "/preferences",
+				defaults: { bio: "", timezone: "UTC", newsletter: false, topics: [], theme: "light" },
+				errors: model.errors,
+				transform: (values) => ({ ...values, bio: String(values["bio"]).trim() }),
+			},
+			view: (form) =>
+				form.root(h.form).children(
+					form.field(h.textarea.attr("aria-label", "Bio"), "bio"),
+					form.field(h.select.attr("aria-label", "Timezone"), "timezone").children(
+						h.option.attr("value", "UTC").children("UTC"),
+						h.option.attr("value", "Europe/Paris").children("Paris"),
+					),
+					form.field(h.input.attr("type", "checkbox").attr("aria-label", "Newsletter"), "newsletter"),
+					...["php", "go"].map((topic) =>
+						form.field(
+							h.input.key(topic).attr("type", "checkbox").attr("value", topic).attr("aria-label", topic),
+							"topics",
+						),
+					),
+					...["light", "dark"].map((theme) =>
+						form.field(
+							h.input.key(theme).attr("type", "radio").attr("value", theme).attr("aria-label", theme),
+							"theme",
+						),
+					),
+					h.p.attr("aria-label", "Bio error").children(form.error("bio") ?? ""),
+					h.p.attr("aria-label", "Topics error").children(form.error("topics") ?? ""),
+					h.button
+						.attr("type", "button")
+						.on("click", PrefsMessage.ClickedCheck({ topics: form.value("topics") as ReadonlyArray<string> }))
+						.children("Check"),
+					form.clearErrors(h.button.attr("type", "button"), "bio").children("Clear bio"),
+					h.output.children(
+						JSON.stringify({
+							bio: form.value("bio"),
+							timezone: form.value("timezone"),
+							newsletter: form.value("newsletter"),
+							topics: form.value("topics"),
+							theme: form.value("theme"),
+							isDirty: form.isDirty,
+							hasErrors: form.hasErrors,
+						}),
+					),
+				),
+		}),
+}).pipe(Component.provide([FormSubmit.layer]));
+
+type Q = Play.Play<
+	{ readonly errors: { readonly [x: string]: string } },
+	typeof PrefsMessage.Type,
+	never,
+	{}
+>;
+
+const runPrefs = (
+	script: Stream.Stream<VisitEvent, VisitError>,
+	body: (play: Q) => Effect.Effect<void, unknown, TestHost.TestHost>,
+) => {
+	const visits: Array<VisitInput> = [];
+	return Effect.gen(function* () {
+		yield* Effect.gen(function* () {
+			yield* body(yield* Play.make(PrefsForm, {}));
+		}).pipe(Effect.provide(fakeInertia({ track: (i) => (visits.push(i), script) })));
+	}).pipe(Effect.scoped, Effect.provide(TestHost.layer()), (e) =>
+		Effect.runPromise(e as Effect.Effect<void>).then(() => visits),
+	);
+};
+
+const prefs = (play: Q) => JSON.parse(Locator.textOf(play.root.get(Locator.tag("output"))));
+const checkbox = (checked: boolean) => ({ ...input("on"), checked });
+const label = (play: Q, name: string) => Locator.textOf(play.root.get(Locator.attr("aria-label", name)));
+
+test("textarea, select, checkbox, checkbox group, radio: each holds its value; transform maps what is sent, not the values", async () => {
+	const visits = await runPrefs(finished, (play) =>
+		Effect.gen(function* () {
+			yield* play.fire(Locator.attr("aria-label", "Bio"), "input", input("  Hi  "));
+			yield* play.fire(Locator.attr("aria-label", "Timezone"), "change", input("Europe/Paris"));
+			yield* play.fire(Locator.attr("aria-label", "Newsletter"), "change", checkbox(true));
+			yield* play.fire(Locator.attr("aria-label", "go"), "change", checkbox(true));
+			yield* play.fire(Locator.attr("aria-label", "php"), "change", checkbox(true));
+			yield* play.fire(Locator.attr("aria-label", "go"), "change", checkbox(false));
+			yield* play.fire(Locator.attr("aria-label", "dark"), "change", checkbox(true));
+			expect(prefs(play)).toEqual({
+				bio: "  Hi  ",
+				timezone: "Europe/Paris",
+				newsletter: true,
+				topics: ["php"],
+				theme: "dark",
+				isDirty: true,
+				hasErrors: false,
+			});
+			yield* submit(play as never);
+			yield* TestHost.settle;
+			// The values stay as typed: transform only shapes the request.
+			expect(prefs(play)).toMatchObject({ bio: "  Hi  " });
+		}),
+	);
+	expect(visits[0]?.data).toEqual({
+		bio: "Hi",
+		timezone: "Europe/Paris",
+		newsletter: true,
+		topics: ["php"],
+		theme: "dark",
+	});
+});
+
+test("the owner's errors (setError) show over the server's; clearErrors clears the server's of the named fields", async () => {
+	await runPrefs(
+		Stream.fail(new ValidationError({ errors: { bio: "Too long.", topics: "Unknown topic." } })),
+		(play) =>
+			Effect.gen(function* () {
+				yield* submit(play as never);
+				yield* TestHost.settle;
+				expect(label(play, "Bio error")).toBe("Too long.");
+				expect(label(play, "Topics error")).toBe("Unknown topic.");
+				yield* play.fire(Locator.attr("aria-label", "go"), "change", checkbox(true));
+				yield* play.fire(Locator.attr("aria-label", "php"), "change", checkbox(true));
+				yield* play.click(Locator.text("Check"));
+				expect(label(play, "Topics error")).toBe("Pick one topic.");
+				yield* play.click(Locator.text("Clear bio"));
+				expect(label(play, "Bio error")).toBe("");
+				expect(prefs(play)).toMatchObject({ hasErrors: true });
+				// The owner clears its own: the server's shows again.
+				yield* play.fire(Locator.attr("aria-label", "go"), "change", checkbox(false));
+				yield* play.click(Locator.text("Check"));
+				expect(label(play, "Topics error")).toBe("Unknown topic.");
+			}),
 	);
 });
