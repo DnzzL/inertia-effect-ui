@@ -20,6 +20,8 @@
 //                     (POST /render); unreachable or failing (cookie ssr=down) → client-side HTML
 //   history         → signed-in pages encryptHistory; the page after logout clearHistory
 //   non-GET         → X-XSRF-TOKEN must match the XSRF-TOKEN cookie, else 419
+//   GET /settings/* → account, notifications, help: pages that share persistent layouts
+//                     (signed out too), shared data `appName`
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
 
@@ -334,6 +336,14 @@ export const startServer = (port = 0, ssr?: string): Promise<{ server: Server; u
 			delete s.user;
 			s.clearHistory = true;
 			return redirect("/login");
+		}
+
+		// Signed out too: screens sharing persistent layouts. `appName` is the
+		// shared data a layout reads.
+		const settings = path.match(/^\/settings\/(account|notifications|help)$/);
+		if (method === "GET" && settings) {
+			const section = settings[1]!;
+			return render(`Settings/${section[0]!.toUpperCase()}${section.slice(1)}`, { appName: "Example" });
 		}
 
 		if (!user) return redirect("/login");
