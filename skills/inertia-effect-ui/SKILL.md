@@ -1,0 +1,194 @@
+---
+name: inertia-effect-ui
+description: Build an Inertia v3 front end with Effect UI (`effect/ui`) using the `inertia-effect-ui` adapter. Use when an app imports `inertia-effect-ui`, when wiring Effect UI screens to an Inertia server (Laravel, Laravel Go, any v3 adapter), or when writing its Link, Form, partial reload, infinite scroll or SSR code.
+---
+
+# inertia-effect-ui
+
+Client adapter: the Inertia server picks the page (component name + props), an Effect UI component renders it, its props decoded by a Schema. Experimental; the API may change. Inertia protocol v3 only. Peers: `effect` ≥ 4.2, `@inertiajs/core` ^3.
+
+Every `ts` block below typechecks against the library (`test/skill.test.ts`). Depth: [guide](../../docs/guide.md) (root template, shared data, every feature in a screen), [API](../../docs/api.md), [known gaps](../../docs/known-gaps.md).
+
+## Install
+
+Not on npm, no preview package. Build a clone, depend on its folder:
+
+```bash
+git clone git@github.com:DnzzL/inertia-effect-ui.git
+cd inertia-effect-ui && bun install && bun run build   # → dist/
+# in the app:
+bun add file:../inertia-effect-ui effect @inertiajs/core
+```
+
+The app's tsconfig needs `moduleResolution: "Bundler"`: the `.d.ts` keep `.ts` import paths.
+
+## Minimal app
+
+The server adapter installs as its docs say; its root template renders the page in `#app`. Client, from `examples/client/` (`App.ts` split out of its `main.ts`, as `example/App.ts`) (run against Laravel PHP and Laravel Go by `examples/checklist.spec.ts`):
+
+```ts
+// Home.ts
+import { Schema } from "effect";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Link, Prefetch, Reload, Visit } from "inertia-effect-ui";
+
+const HomeMessage = UiSchema.TaggedEnum({ ClickedRefreshTime: {} });
+
+// Home: `appName` is shared data (every page has it), `server` and `time` are
+// this page's props. Refresh = partial reload of `time` only.
+export const Home = Html.component({
+	name: "Home",
+	props: Schema.Struct({ appName: Schema.String, server: Schema.String, time: Schema.String }),
+	model: Schema.Struct({}),
+	message: HomeMessage,
+	restore: false,
+}).make({
+	init: () => ({}),
+	update: {
+		ClickedRefreshTime: ($) => $.run(Reload.make({ only: ["time"] }).pipe(Command.asNoop)),
+	},
+	view: (h) =>
+		h.main.children(
+			h.h1.children(`${h.props.appName} on ${h.props.server}`),
+			h.p.attr("aria-label", "Server time").children(h.props.time),
+			h.button
+				.attr("type", "button")
+				.on("click", HomeMessage.ClickedRefreshTime())
+				.children("Refresh time"),
+			Link(h, {
+				props: { href: "/contact" },
+				view: (link) => link.root(h.a).children("Contact"),
+			}),
+		),
+}).pipe(Component.provide([Visit.layer, Prefetch.layer, Reload.layer]));
+```
+
+```ts
+// Contact.ts
+import { Schema } from "effect";
+import { Component } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Form, FormSubmit, Link, Prefetch, Visit } from "inertia-effect-ui";
+
+const FIELDS = [
+	["name", "Name"],
+	["email", "Email"],
+] as const;
+
+// Contact: the server validates, redirects back with props.errors on failure,
+// to / on success.
+export const Contact = Html.component({
+	name: "Contact",
+	props: Schema.Struct({ appName: Schema.String }),
+	model: Schema.Struct({}),
+	message: Schema.Never,
+	restore: false,
+}).make({
+	init: () => ({}),
+	update: ($) => $.model,
+	view: (h) =>
+		h.main.children(
+			h.h1.children("Contact"),
+			Form(h, {
+				props: { action: "/contact", defaults: { name: "", email: "" } },
+				view: (form) =>
+					form.root(h.form.attr("aria-label", "Contact")).children(
+						...FIELDS.map(([name, label]) =>
+							h.div.children(
+								form.field(h.input.attr("aria-label", label), name),
+								form.error(name) !== undefined &&
+									h.p.attr("role", "alert").children(form.error(name)),
+							),
+						),
+						h.button
+							.attr("type", "submit")
+							.attr("disabled", form.processing ? "" : undefined)
+							.children("Send"),
+					),
+			}),
+			Link(h, { props: { href: "/" }, view: (link) => link.root(h.a).children("Home") }),
+		),
+}).pipe(Component.provide([FormSubmit.layer, Visit.layer, Prefetch.layer]));
+```
+
+```ts
+// App.ts
+import { InertiaApp } from "inertia-effect-ui";
+import { Contact } from "./Contact.ts";
+import { Home } from "./Home.ts";
+
+// Component name sent by the server → screen. Kept apart from main.ts: the
+// SSR server imports it, and must not mount.
+export const App = InertiaApp.make({ Home, Contact });
+```
+
+```ts
+// main.ts
+import { Effect, Layer } from "effect";
+import { Inertia, InertiaApp } from "inertia-effect-ui";
+import { App } from "./App.ts";
+
+Layer.launch(InertiaApp.mount(App).pipe(Layer.provide(Inertia.layer()))).pipe(Effect.runFork);
+```
+
+SSR server (`POST /render`, port 13714, as Laravel's SSR gateway expects), from `example/ssr.ts`:
+
+```ts
+// ssr.ts
+import createServer from "@inertiajs/core/server";
+import { Effect } from "effect";
+import { render } from "inertia-effect-ui/server";
+import { App } from "./App.ts";
+
+createServer((page) => Effect.runPromise(render(App, page)), 13714);
+```
+
+## Features
+
+| Feature | API | Proven by |
+|---|---|---|
+| First render, `X-Inertia` visits, history, scroll | `Inertia`, `InertiaApp`, `Link` | `e2e/inertia.spec.ts`, `test/Link.test.ts` |
+| Validation errors, error bags, file uploads, progress | `Form`, `ValidationError` | `e2e/forms.spec.ts`, `test/Form.test.ts` |
+| Partial reloads (`only`/`except`, dot paths, `reset`), optional and always props | `Reload`, `Visit` | `e2e/partial.spec.ts`, `test/Visit.test.ts` |
+| Asset version 409, `X-Inertia-Redirect` | core | `e2e/forms.spec.ts` |
+| Deferred, merge, once props, infinite scroll, polling, flash data, BigInts | core, `InfiniteScroll`, `poll`, `flashes` (members of the `Inertia` service: `(yield* Inertia).poll(…)`) | `e2e/feed.spec.ts`, `test/InfiniteScroll.test.ts` |
+| Prefetching and its cache | `Link`, `Prefetch` | `e2e/partial.spec.ts`, `test/Link.test.ts` |
+| History encryption | core | `e2e/history.spec.ts` |
+| SSR and hydration | `render`, `InertiaApp.mount` | `e2e/ssr.spec.ts`, `test/ssr.test.ts` |
+
+Not supported: live props, `<WhenVisible>`, `<Head>`, persistent layouts, Precognition, optimistic updates, view transitions, remembered state. Write these yourself, or tell the user they are missing.
+
+## Typed errors
+
+`Visit`, `Reload`, `Link` and `Form` are fire-and-forget Commands: their errors land on the next page (`props.errors`, `form.error(name)`, `form.failure`) or in core's error dialog. For a typed `VisitError` (`ValidationError { errors }`, `HttpException { status, body }`, `NetworkError { message }`, `VisitCancelled`), call the `Inertia` service:
+
+```ts
+// save.ts
+import { Effect } from "effect";
+import { Inertia } from "inertia-effect-ui";
+
+export const save = (name: string) =>
+	Effect.gen(function* () {
+		const inertia = yield* Inertia;
+		return yield* inertia.visit({ href: "/profile", method: "post", data: { name } });
+	}).pipe(
+		Effect.catchTags({
+			ValidationError: (e) => Effect.logWarning("invalid", e.errors),
+			HttpException: (e) => Effect.logError("http", e.status, e.body),
+		}),
+	);
+```
+
+`Inertia.layer()` fails with `MissingInitialPage` when the document has no `<script data-page="app">`; `render` fails with `SsrError`, and the page falls back to a client render.
+
+## Pitfalls
+
+- **Root template**: the page must sit in `<script data-page="app" type="application/json">` plus an element `#app` (v3 server defaults). The id is fixed to `app`: a custom `RootID` or `<x-inertia::app id>` is not followed, client or SSR. No `viteReactRefresh`. Blade and Go templates: [guide](../../docs/guide.md#server-side-root-template).
+- **Shared data** arrives merged into `page.props`: declare it in each screen's props Schema (`appName` above). Undeclared props are ignored; a prop the Schema requires but the page lacks → the screen shows an alert instead of rendering.
+- **Optional, deferred props**: declare with `Schema.optional`, draw a fallback while `undefined`.
+- **Layers**: each screen provides the layers of the Commands it and its children run; effect/ui services don't flow down. `Link` needs `Visit.layer` + `Prefetch.layer`, `Form` `FormSubmit.layer`, `InfiniteScroll` `ScrollLoad.layer`, `Reload.make` `Reload.layer`. Two `Form`s or `Link`s in one view each need a `key`.
+- **`Form`**: binds `<input>` only (no `<textarea>`/`<select>`), values are strings, `File`s or null; no `transform`, `setError`.
+- **`Inertia.layer`** builds once per page load: core has no teardown, a second build (HMR, a second app) stacks progress listeners.
+- **SSR**: no Command, Subscription or router runs on the server: deferred props render their fallback, polls start on the client. `htmlAttributes`/`bodyAttributes` are dropped.
+- **`errorDialog: false`**: a fire-and-forget visit hitting a non-Inertia error (raw 422, 500 HTML) shows nothing.

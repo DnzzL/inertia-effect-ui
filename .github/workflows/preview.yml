@@ -1,0 +1,23 @@
+name: preview
+# A preview package per commit on pkg.pr.new (https://pkg.pr.new), never npm:
+# `npm i https://pkg.pr.new/DnzzL/inertia-effect-ui/inertia-effect-ui@<sha>`.
+# Needs the pkg-pr-new GitHub App on the repo. The tarball is public at that URL,
+# even from a private repo: it ships dist/ without source maps (they embed src/).
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read # checkout of the private repo
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: rm dist/*.map && sed -i '/^\/\/# sourceMappingURL=/d' dist/*.js
+      # package.json stays "private" against a stray `npm publish`; pkg.pr.new skips private packages.
+      - run: npm pkg delete private
+      - run: bun run pkg-pr-new publish --commentWithSha --packageManager=bun,npm

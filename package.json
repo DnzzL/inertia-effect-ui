@@ -1,0 +1,44 @@
+{
+	"name": "inertia-effect-ui",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vite --config example/vite.config.ts --port 5174",
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run",
+		"e2e": "playwright test",
+		"e2e:examples": "playwright test -c playwright.examples.config.ts",
+		"build": "vite build && tsc -p tsconfig.build.json"
+	},
+	"devDependencies": {
+		"@inertiajs/core": "3.11.0",
+		"@playwright/test": "^1.60.0",
+		"@types/node": "^26.6.11",
+		"effect": "4.2.0",
+		"pkg-pr-new": "0.0.95",
+		"typescript": "^7.0.2",
+		"vite": "^8.4.1",
+		"vitest": "^5.1.2"
+	},
+	"version": "0.0.0",
+	"license": "MIT",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./server": {
+			"types": "./dist/server.d.ts",
+			"default": "./dist/server.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"peerDependencies": {
+		"effect": ">=4.2.0",
+		"@inertiajs/core": "^3.0.0"
+	}
+}
