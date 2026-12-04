@@ -150,7 +150,7 @@ More: [guide](docs/guide.md) (root template, shared data, every feature in a scr
 Experimental, unreleased. Main limits:
 
 - Not wrapped: live props, dynamic layout props (`setLayoutProps`), Precognition, optimistic updates, view transitions, remembered state.
-- `Form`: `<input>` only, string/File/null values; no `transform`, `setError`.
+- `Form`: no `<select multiple>`, no nested values (`user.name`); `setError` is the `errors` prop (the owner's Model), not a call.
 - No npm release (by choice); [preview packages](https://pkg.pr.new/~/DnzzL/inertia-effect-ui) per commit on `main` or a PR (pkg.pr.new).
 - `e2e:examples` (real Laravel servers) runs by hand, not in CI.
 
