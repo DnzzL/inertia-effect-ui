@@ -169,8 +169,66 @@ createServer((page) => Effect.runPromise(render(App, page)), 13714);
 | History encryption | core | `e2e/history.spec.ts` |
 | SSR and hydration | `render`, `InertiaApp.mount` | `e2e/ssr.spec.ts`, `test/ssr.test.ts` |
 | Title and meta (`<Head>`), title callback, SSR included | a screen's `head`, `InertiaApp.make(…, { title })` | `e2e/head.spec.ts`, `test/Head.test.ts` |
+| Persistent, nested, default layouts | `InertiaApp.layout`, `screen(…, { layout })`, `make(…, { layout })` | `e2e/layouts.spec.ts`, `test/Layout.test.ts` |
 
-Not supported: live props, `<WhenVisible>`, persistent layouts, Precognition, optimistic updates, view transitions, remembered state. Write these yourself, or tell the user they are missing.
+Not supported: live props, `<WhenVisible>`, dynamic layout props (`setLayoutProps`), Precognition, optimistic updates, view transitions, remembered state. Write these yourself, or tell the user they are missing.
+
+## Persistent layouts
+
+Inertia's `Page.layout`. A layout declares `slots: ["page"]` and places the screen with `h.slots.page`; its props Schema decodes the page's props (shared data), with fixed ones over them. It stays mounted, Model and DOM kept, across visits between screens that share it at the same depth; only the screen remounts.
+
+```ts
+// AppLayout.ts
+import { Schema } from "effect";
+import { Component, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Link, Prefetch, Visit } from "inertia-effect-ui";
+
+const AppLayoutMessage = UiSchema.TaggedEnum({ ClickedMenu: {} });
+
+export const AppLayout = Html.component({
+	name: "AppLayout",
+	props: Schema.Struct({ appName: Schema.String, section: Schema.optional(Schema.String) }),
+	model: Schema.Struct({ open: Schema.Boolean }),
+	message: AppLayoutMessage,
+	slots: ["page"],
+	restore: false,
+}).make({
+	init: () => ({ open: false }),
+	update: { ClickedMenu: ($) => $.evolve({ open: (open) => !open }) },
+	view: (h, { open }) =>
+		h.div.children(
+			h.header.children(
+				`${h.props.appName} ${h.props.section ?? ""}`,
+				h.button.attr("type", "button").on("click", AppLayoutMessage.ClickedMenu()).children("Menu"),
+				open && Link(h, { props: { href: "/" }, view: (link) => link.root(h.a).children("Home") }),
+			),
+			h.main.children(h.slots.page),
+		),
+}).pipe(Component.provide([Visit.layer, Prefetch.layer]));
+```
+
+```ts
+// LayoutApp.ts
+import { InertiaApp } from "inertia-effect-ui";
+import { AppLayout } from "./AppLayout.ts";
+import { Contact } from "./Contact.ts";
+import { Home } from "./Home.ts";
+
+// Default layout for every screen without its own; Contact nests AppLayout
+// (fixed `section`) and nothing else; `layout: null` opts a screen out.
+export const App = InertiaApp.make(
+	{
+		Home,
+		Contact: InertiaApp.screen(Contact, {}, {
+			layout: [InertiaApp.layout(AppLayout, { section: "Contact" })],
+		}),
+	},
+	{ layout: () => AppLayout },
+);
+```
+
+Home → Contact keeps AppLayout (same component at depth 0, props updated). A different component at that depth, or none, remounts it and every layout inside. Core resets a `scroll-region` on each visit, as with the official adapters: a sidebar keeping its scroll is a plain overflowing element. No `setLayoutProps`.
 
 ## Typed errors
 

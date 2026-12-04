@@ -98,7 +98,8 @@ Trimmed from [`examples/client/`](examples/client), which runs against real Lara
 | History encryption | ✓ | core | `e2e/history.spec.ts` |
 | SSR and hydration | ✓ | `render`, `InertiaApp.mount` | `e2e/ssr.spec.ts`, `test/ssr.test.ts` |
 | Title and meta (`<Head>`, `head-key`, title callback), SSR included | ✓ | a screen's `head` (effect/ui `Head`, `HtmlHead`), `InertiaApp.make(…, { title })` | `e2e/head.spec.ts`, `test/Head.test.ts` |
-| Live props, `<WhenVisible>`, persistent layouts, Precognition, optimistic updates, view transitions, remembered state | ✗ | — | [known gaps](docs/known-gaps.md) |
+| Persistent and nested layouts, default layout, static layout props, SSR included | ✓ | `InertiaApp.layout`, `InertiaApp.screen(…, { layout })`, `InertiaApp.make(…, { layout })` | `e2e/layouts.spec.ts`, `test/Layout.test.ts` |
+| Live props, `<WhenVisible>`, dynamic layout props (`setLayoutProps`), Precognition, optimistic updates, view transitions, remembered state | ✗ | — | [known gaps](docs/known-gaps.md) |
 
 ## Usage highlights
 
@@ -146,7 +147,7 @@ More: [guide](docs/guide.md) (root template, shared data, every feature in a scr
 
 Experimental, unreleased. Main limits:
 
-- Not wrapped: live props, `<WhenVisible>`, persistent layouts, Precognition, optimistic updates, view transitions, remembered state.
+- Not wrapped: live props, `<WhenVisible>`, dynamic layout props (`setLayoutProps`), Precognition, optimistic updates, view transitions, remembered state.
 - `Form`: `<input>` only, string/File/null values; no `transform`, `setError`.
 - No npm release (by choice); [preview packages](https://pkg.pr.new/~/DnzzL/inertia-effect-ui) per commit on `main` or a PR (pkg.pr.new).
 - `e2e:examples` (real Laravel servers) runs by hand, not in CI.

@@ -24,7 +24,7 @@ Inertia v3 client adapter for Effect UI (`effect/ui`, effect 4.2). Experimental,
 
 ## Public seam
 
-- `inertia-effect-ui`: `Inertia` (service + `layer`), `InertiaApp` (`make`, `screen`, `mount`), `Link`, `Form`, `InfiniteScroll`, Commands `Visit`, `Reload`, `Prefetch`, `FormSubmit`, `ScrollLoad`, errors `ValidationError`, `HttpException`, `NetworkError`, `VisitCancelled`, `MissingInitialPage`, and types (`Page`, `VisitInput`, `VisitError`…). `test/smoke.test.ts` pins the value exports.
+- `inertia-effect-ui`: `Inertia` (service + `layer`), `InertiaApp` (`make`, `screen`, `layout`, `mount`), `Link`, `Form`, `InfiniteScroll`, Commands `Visit`, `Reload`, `Prefetch`, `FormSubmit`, `ScrollLoad`, errors `ValidationError`, `HttpException`, `NetworkError`, `VisitCancelled`, `MissingInitialPage`, and types (`Page`, `VisitInput`, `VisitError`…). `test/smoke.test.ts` pins the value exports.
 - `inertia-effect-ui/server`: `render`, `SsrError`, type `Rendered`.
 
 Test through this seam, never internals: import from `src/index.ts` / `src/server.ts`, give a fake `Inertia` (`test/fakeInertia.ts`) or a real fake server. A new export = update `smoke.test.ts`, `docs/api.md`, the skill.

@@ -4,7 +4,9 @@ Open limits of the adapter, beyond the unsupported features listed in the [READM
 
 - `Inertia` service itself is covered by e2e only (`router` needs a DOM); unit tests cover `InertiaApp`, `Link`, `Visit`, `Reload`, `Form`, `InfiniteScroll` (fake `Inertia`; its sentinel's IntersectionObserver by e2e only) and the fake server.
 - Scroll restore relies on effect/ui rendering the swapped page before core restores the position: proven by e2e on small pages, not on slow-rendering screens.
-- `InertiaApp`: no custom fallback for unknown components or invalid props; no persistent layouts.
+- `InertiaApp`: no custom fallback for unknown components or invalid props (a screen's or a layout's).
+- Layouts: no dynamic layout props (`setLayoutProps`/`resetLayoutProps`), so no named layouts either (they only name targets for it); no callback props (a layout decodes the page's props itself) and no props-only object for the default layout.
+- Layouts: kept by depth and component name, not identity (SSR and client must agree on keys): two different layout components with the same name at the same depth count as one, the second not remounted.
 - Head: the root template's `data-inertia` tags are not adopted: a shell tag stays, and a screen's tag of the same name is added beside it. Put defaults in the screens' `head` (a shared child component's works too), not in the template.
 - Head: Laravel Go/Rust's server-managed head (`serverHead: true`, the `head` prop) is not followed: only the first load's `{{.Head}}` shows it, visits don't update it.
 - Head: meta, link and JSON-LD only (effect/ui's `HtmlHead`): no arbitrary `<script>`/`<style>`/`<base>` tag. The title callback gets the page's props undecoded.
