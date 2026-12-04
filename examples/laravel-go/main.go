@@ -64,13 +64,18 @@ func routes(route *routing.Router, cfg *config.Config) {
 }
 
 type Contact struct {
-	Name  string `json:"name"`
-	Email string `json:"email"`
+	Name    string `json:"name"`
+	Email   string `json:"email"`
+	Topic   string `json:"topic"`
+	Message string `json:"message"`
+	Terms   bool   `json:"terms"`
 }
 
 func (f *Contact) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required),
 		rule.Field(&f.Email, rule.Required, rule.Email),
+		rule.Field(&f.Topic, rule.Required, rule.In("sales", "support")),
+		rule.Field(&f.Terms, rule.Accepted),
 	)
 }

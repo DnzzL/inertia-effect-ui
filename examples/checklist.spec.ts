@@ -54,13 +54,25 @@ test("submitting invalid data redirects back and shows the validation errors", a
 	await page.goto("/contact");
 	await page.getByLabel("Email").fill("not an email");
 	await page.getByRole("button", { name: "Send" }).click();
-	await expect(page.getByRole("alert")).toHaveCount(2);
+	await expect(page.getByRole("alert")).toHaveCount(4);
 	await expect(page).toHaveURL(/\/contact$/);
 	await expect(page.getByLabel("Email")).toHaveValue("not an email");
 
 	await page.getByLabel("Name").fill("Ada");
 	await page.getByLabel("Email").fill("ada@example.com");
+	// A select, a textarea and a checkbox: a string, a string, a boolean in the JSON.
+	await page.getByLabel("Topic").selectOption("support");
+	await page.getByLabel("Message").fill("Hello");
+	await page.getByLabel("I accept the terms").check();
+	const sent = page.waitForRequest((r) => r.method() === "POST");
 	await page.getByRole("button", { name: "Send" }).click();
+	expect((await sent).postDataJSON()).toEqual({
+		name: "Ada",
+		email: "ada@example.com",
+		topic: "support",
+		message: "Hello",
+		terms: true,
+	});
 	await expect(page.getByRole("heading", { name: `Example on ${SERVER}` })).toBeVisible();
 });
 
