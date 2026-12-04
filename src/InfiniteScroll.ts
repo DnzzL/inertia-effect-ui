@@ -1,7 +1,8 @@
-import { Effect, Queue, Schema, Stream } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import { Command, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Inertia } from "./inertia.ts";
+import { Visible } from "./visible.ts";
 
 const PageId = Schema.NullOr(Schema.Union([Schema.String, Schema.Number]));
 const Side = Schema.Literals(["previous", "next"]);
@@ -75,22 +76,6 @@ const loadArgs = (data: string, model: typeof Model.Type, side: Side) => {
 		? null
 		: { data, side, pageName: model.pageName, page };
 };
-
-// Reports whether the element is in the viewport, each time that changes.
-const Watch = Mount.makeStream("inertia/ScrollWatch", {}, (node: Element) =>
-	Stream.callback<boolean>((queue) =>
-		Effect.acquireRelease(
-			Effect.sync(() => {
-				const observer = new IntersectionObserver((entries) => {
-					for (const entry of entries) Queue.offerUnsafe(queue, entry.isIntersecting);
-				});
-				observer.observe(node);
-				return observer;
-			}),
-			(observer) => Effect.sync(() => observer.disconnect()),
-		),
-	),
-);
 
 /**
  * A list fed page by page from a scroll prop (`Inertia::scroll()`):
@@ -166,7 +151,7 @@ export const InfiniteScroll = Html.component({
 		loadingNext: model.loading === "next",
 		loadingPrevious: model.loading === "previous",
 		sentinel: p.part<"div", [side: Side]>("div", (div, side) =>
-			div.onMount(Watch().pipe(Mount.map((visible) => ScrollMessage.Seen({ side, visible })))),
+			div.onMount(Visible({ buffer: 0 }).pipe(Mount.map((visible) => ScrollMessage.Seen({ side, visible })))),
 		),
 		button: p.part<"button", [side: Side]>("button", (button, side) =>
 			button.attr("type", "button").on("click", ScrollMessage.Clicked({ side })),

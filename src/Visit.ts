@@ -36,15 +36,17 @@ export class Visit extends Command.Service<Visit>()("inertia/Visit", {
 }
 
 // `Inertia.reload` as a Command: the current URL again, async, state and
-// scroll kept, `only`/`except`/`reset` picking the props. Its errors are on
-// the page, as for Visit. `Command.interrupt(Reload)` cancels the request;
-// `h.isRunning(Reload)` says it's loading.
+// scroll kept, `only`/`except`/`reset` picking the props, `preserveErrors`
+// keeping the page's errors. Its errors are on the page, as for Visit.
+// `Command.interrupt(Reload)` cancels the request; `h.isRunning(Reload)`
+// says it's loading.
 export class Reload extends Command.Service<Reload>()("inertia/Reload", {
 	args: {
 		only: Paths,
 		except: Paths,
 		reset: Paths,
 		data: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+		preserveErrors: Schema.optional(Schema.Boolean),
 	},
 	success: Schema.Void,
 }) {

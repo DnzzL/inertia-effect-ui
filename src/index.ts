@@ -23,3 +23,4 @@ export { Prefetch } from "./Prefetch.ts";
 export { Reload, Visit } from "./Visit.ts";
 export { Form, FormSubmit } from "./Form.ts";
 export { InfiniteScroll, ScrollLoad } from "./InfiniteScroll.ts";
+export { WhenVisible } from "./WhenVisible.ts";

@@ -18,6 +18,7 @@ test("public surface", () => {
 		"ValidationError",
 		"Visit",
 		"VisitCancelled",
+		"WhenVisible",
 	]);
 	expect(Object.keys(lib.InertiaApp).sort()).toEqual(["layout", "make", "mount", "screen"]);
 });
