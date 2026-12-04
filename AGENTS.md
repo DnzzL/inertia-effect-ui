@@ -11,6 +11,7 @@ Inertia v3 client adapter for Effect UI (`effect/ui`, effect 4.2). Experimental,
 | `bun run build` | Vite lib → `dist/index.js`, `dist/server.js`; `tsc` → `.d.ts` | touching `src/`, exports, `package.json` (CI) |
 | `bun run e2e` | Playwright on `example/`: starts SSR (:8014), fake server (:8013), Vite (:5174) | touching browser behaviour: router, SSR, hydration, scroll, forms. Needs Chromium (`bunx playwright install chromium` or `CHROMIUM=…`) |
 | `bun run e2e:examples` | official adapter checklist on real Laravel servers | by hand, not in CI; needs Go or podman/docker. See [docs/development.md](docs/development.md) |
+| `bun run demo` | records the README clip of `example/`; ffmpeg encodes it. See [docs/demo.md](docs/demo.md) | by hand, after a visible change to `example/` |
 
 ## Layout
 

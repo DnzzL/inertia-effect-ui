@@ -13,5 +13,5 @@
 		"types": ["vite/client", "node"],
 		"paths": { "inertia-effect-ui": ["./src/index.ts"] }
 	},
-	"include": ["src", "example", "examples", "test", "e2e", "playwright.config.ts", "playwright.examples.config.ts", "vite.config.ts"]
+	"include": ["src", "example", "examples", "test", "e2e", "playwright.config.ts", "playwright.examples.config.ts", "playwright.demo.config.ts", "scripts", "vite.config.ts"]
 }
