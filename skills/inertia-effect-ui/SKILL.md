@@ -35,7 +35,7 @@ The server adapter installs as its docs say; its root template renders the page 
 ```ts
 // Home.ts
 import { Schema } from "effect";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Link, Prefetch, Reload, Visit } from "inertia-effect-ui";
 
@@ -54,6 +54,7 @@ export const Home = Html.component({
 	update: {
 		ClickedRefreshTime: ($) => $.run(Reload.make({ only: ["time"] }).pipe(Command.asNoop)),
 	},
+	head: () => [Head.title("Home")],
 	view: (h) =>
 		h.main.children(
 			h.h1.children(`${h.props.appName} on ${h.props.server}`),
@@ -73,7 +74,7 @@ export const Home = Html.component({
 ```ts
 // Contact.ts
 import { Schema } from "effect";
-import { Component } from "effect/ui";
+import { Component, Head } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Form, FormSubmit, Link, Prefetch, Visit } from "inertia-effect-ui";
 
@@ -93,6 +94,7 @@ export const Contact = Html.component({
 }).make({
 	init: () => ({}),
 	update: ($) => $.model,
+	head: () => [Head.title("Contact")],
 	view: (h) =>
 		h.main.children(
 			h.h1.children("Contact"),
@@ -125,8 +127,12 @@ import { Contact } from "./Contact.ts";
 import { Home } from "./Home.ts";
 
 // Component name sent by the server → screen. Kept apart from main.ts: the
-// SSR server imports it, and must not mount.
-export const App = InertiaApp.make({ Home, Contact });
+// SSR server imports it, and must not mount. The title callback adds the
+// shared appName to each screen's title.
+export const App = InertiaApp.make(
+	{ Home, Contact },
+	{ title: (title, page) => `${title} - ${page.props["appName"]}` },
+);
 ```
 
 ```ts
@@ -162,8 +168,9 @@ createServer((page) => Effect.runPromise(render(App, page)), 13714);
 | Prefetching and its cache | `Link`, `Prefetch` | `e2e/partial.spec.ts`, `test/Link.test.ts` |
 | History encryption | core | `e2e/history.spec.ts` |
 | SSR and hydration | `render`, `InertiaApp.mount` | `e2e/ssr.spec.ts`, `test/ssr.test.ts` |
+| Title and meta (`<Head>`), title callback, SSR included | a screen's `head`, `InertiaApp.make(…, { title })` | `e2e/head.spec.ts`, `test/Head.test.ts` |
 
-Not supported: live props, `<WhenVisible>`, `<Head>`, persistent layouts, Precognition, optimistic updates, view transitions, remembered state. Write these yourself, or tell the user they are missing.
+Not supported: live props, `<WhenVisible>`, persistent layouts, Precognition, optimistic updates, view transitions, remembered state. Write these yourself, or tell the user they are missing.
 
 ## Typed errors
 
@@ -197,4 +204,5 @@ export const save = (name: string) =>
 - **`Form`**: binds `<input>` only (no `<textarea>`/`<select>`), values are strings, `File`s or null; no `transform`, `setError`.
 - **`Inertia.layer`** builds once per page load: core has no teardown, a second build (HMR, a second app) stacks progress listeners.
 - **SSR**: no Command, Subscription or router runs on the server: deferred props render their fallback, polls start on the client. `htmlAttributes`/`bodyAttributes` are dropped.
+- **Head** (Inertia's `<Head>`): a screen's `head` option, `[Head.title(…), HtmlHead.meta({ name, content, key }), HtmlHead.link({ rel, href })]` (`Head` from `effect/ui`, `HtmlHead` from `effect/ui/html`; `key` = `head-key`). A visit swaps the tags, SSR renders them. Shell tags with `data-inertia` are not adopted: keep defaults out of the root template. `serverHead` (Laravel Go's `head` prop) not followed.
 - **`errorDialog: false`**: a fire-and-forget visit hitting a non-Inertia error (raw 422, 500 HTML) shows nothing.

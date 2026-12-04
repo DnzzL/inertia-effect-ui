@@ -32,7 +32,7 @@ Laravel Go, `resources/views/app.html`:
 </html>
 ```
 
-No `viteReactRefresh`: screens are not React. With SSR, the server's `{head, body}` replace both parts (see [Screens and SSR](#screens-and-ssr), `render` in [api.md](api.md)).
+No `viteReactRefresh`: screens are not React. The screens own `<title>` and the meta/link tags they set (see `head` below); keep app-wide tags such as the viewport in the template. With SSR, the server's `{head, body}` replace both parts (see [Screens and SSR](#screens-and-ssr), `render` in [api.md](api.md)).
 
 ## Shared data
 
@@ -56,10 +56,14 @@ import { Effect, Layer } from "effect";
 import { Inertia, InertiaApp } from "inertia-effect-ui";
 
 // Server component name → screen. page.props are decoded by the screen's props Schema.
-const App = InertiaApp.make({
-	"Auth/Login": InertiaApp.screen(AuthScreen, { mode: "login" }), // props the server doesn't send
-	"Pages/Index": PagesIndex,
-});
+const App = InertiaApp.make(
+	{
+		"Auth/Login": InertiaApp.screen(AuthScreen, { mode: "login" }), // props the server doesn't send
+		"Pages/Index": PagesIndex,
+	},
+	// Inertia's title callback: "" when the screen sets no title.
+	{ title: (title, page) => (title ? `${title} - ${page.props["appName"]}` : "My App") },
+);
 
 // Inertia.layer() reads <script data-page="app" type="application/json">;
 // mount hydrates the SSR server's HTML in #app, or renders when there is none.
@@ -78,6 +82,13 @@ createServer((page) => Effect.runPromise(render(App, page)));
 In a screen:
 
 ```ts
+// Inertia's <Head>: the head option. On a visit the new screen's tags replace these;
+// `key` is head-key; the SSR server renders them too.
+head: ($) => [
+	Head.title($.props.post.title), // Head from effect/ui
+	HtmlHead.meta({ name: "description", content: $.props.post.summary, key: "description" }), // effect/ui/html
+	HtmlHead.link({ rel: "canonical", href: $.props.post.url }),
+],
 // Headless link: a plain click visits, ctrl/⌘/shift/alt, middle click or target≠_self go to the browser.
 // prefetch: the page is fetched on hover (75 ms), the click takes it from the cache.
 Link(h, {
