@@ -2,7 +2,7 @@
 
 `docs/assets/demo.gif` and `docs/assets/demo.webm` (README top): `example/` on the fake server, through SSR, recorded by Playwright at 1280x720. Not `examples/client`: it has no SSR, and the fake server only serves `example/`.
 
-The app is on the left. On the right, "On the wire" (`example/wire.ts`) lists every request core sends and what came back, read from core's `http.onRequest` / `onResponse` / `onError` hooks. Its first entry, the document request, is written into the HTML by `example/vite.config.ts`, so it shows before any script runs. The panel is `aria-hidden`. Core follows redirects inside its XHR, so the panel shows the final status (a failed form: `200` with an `errors` line, not the server's 302).
+The app is on the left. On the right, "On the wire" (`example/wire.ts`) lists every request core sends and what came back, read around core's HTTP client (`http.setClient` wrapping the default one): each answer is shown under its own request, whatever order concurrent requests answer in (`test/wire.test.ts`). Its first entry, the document request, is written into the HTML by `example/vite.config.ts`, so it shows before any script runs. The panel is `aria-hidden`. Core follows redirects inside its XHR, so the panel shows the final status (a failed form: `200` with an `errors` line, not the server's 302).
 
 [scripts/demo.spec.ts](../scripts/demo.spec.ts) plays six beats, each asserted, with a caption bar:
 
