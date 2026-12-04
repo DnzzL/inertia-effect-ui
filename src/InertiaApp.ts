@@ -4,10 +4,27 @@ import { type Component, Head, type Renderer, Subscription, UiSchema, type View 
 import { BrowserHost, Html, HtmlHydrate } from "effect/ui/html";
 import { Inertia, type Page } from "./inertia.ts";
 
+/** A component that declares `slots: ["page"]` and places the screen with `h.slots.page`. */
+export type LayoutComponent<R> = Component.Mountable<any, any, R, "page">;
+
+/** A layout with props the page doesn't send fixed here: Inertia's `[Layout, props]`. */
+export interface Layout<out R> {
+	readonly component: LayoutComponent<R>;
+	readonly fixed: Record<string, unknown>;
+}
+
+/** One layout, or nested ones outermost first. */
+export type Layouts<R> =
+	| Layout<R>
+	| LayoutComponent<R>
+	| ReadonlyArray<Layout<R> | LayoutComponent<R>>;
+
 /** A component that renders a page, with props the server doesn't send fixed here. */
 export interface Screen<in out P, out R> {
 	readonly component: Component.Mountable<P, any, R>;
 	readonly fixed: Partial<P>;
+	/** Absent: the default layout. `null`: none. */
+	readonly layout?: Layouts<R> | null;
 }
 
 type Entry = Component.Mountable<any, any, any> | Screen<any, any>;
@@ -56,15 +73,35 @@ const AppMessage = UiSchema.TaggedEnum({
 
 /**
  * `component` renders the page `name`; `fixed` fills the props the server
- * doesn't send, such as a mode shared by two pages.
+ * doesn't send, such as a mode shared by two pages. `options.layout` is its
+ * persistent layout, `null` for none, the default layout of `make` if absent.
  */
-export const screen = <P, E, R>(
+export const screen = <P, E, R, RL = never>(
 	component: Component.Mountable<P, E, R>,
 	fixed: Partial<P>,
-): Screen<P, R> => ({ component, fixed });
+	options: { readonly layout?: Layouts<RL> | null } = {},
+): Screen<P, R | NoInfer<RL>> =>
+	options.layout === undefined ? { component, fixed } : { component, fixed, layout: options.layout };
+
+/**
+ * A layout with `fixed` props over the page's, which its props Schema decodes
+ * as a screen's do.
+ */
+export const layout = <P, E, R>(
+	component: Component.Mountable<P, E, R, "page">,
+	fixed: Partial<P> = {},
+): Layout<R> => ({ component, fixed });
+
+// Outermost first.
+const layoutList = (layouts: Layouts<any> | null): ReadonlyArray<Layout<any>> =>
+	layouts === null
+		? []
+		: (Array.isArray(layouts) ? layouts : [layouts as Layout<any> | LayoutComponent<any>]).map((l) =>
+				"fixed" in l ? l : { component: l, fixed: {} },
+			);
 
 /** Options of `make`. */
-export interface Options {
+export interface Options<RL = never> {
 	/**
 	 * Inertia's title callback: maps the title the screen sets, `""` when it
 	 * sets none, with the current page (props undecoded). `""` sets no title.
@@ -73,6 +110,14 @@ export interface Options {
 		title: string,
 		page: { readonly component: string; readonly url: string; readonly props: Record<string, unknown> },
 	) => string;
+	/**
+	 * Inertia's default layout: the layouts of page `name`, `null` for none,
+	 * for every screen that doesn't set its own.
+	 */
+	readonly layout?: (
+		name: string,
+		page: { readonly component: string; readonly url: string; readonly props: Record<string, unknown> },
+	) => Layouts<RL> | null;
 }
 
 /**
@@ -83,9 +128,14 @@ export interface Options {
  * doesn't. An unknown component or props that don't decode render an alert
  * saying so, not a crash. Its `page` prop renders that page before the first
  * swap: the server render has no swaps. `options.title` maps the document's
- * title, as Inertia's title callback.
+ * title, as Inertia's title callback. A screen's layouts wrap it, outermost
+ * first; each stays mounted, state and DOM kept, while the layout at its
+ * depth is the same component.
  */
-export const make = <const S extends Record<string, Entry>>(screens: S, options: Options = {}) =>
+export const make = <const S extends Record<string, Entry>, RL = never>(
+	screens: S,
+	options: Options<RL> = {},
+) =>
 	Html.component({
 		name: "InertiaApp",
 		model: Schema.Struct({
@@ -134,8 +184,8 @@ export const make = <const S extends Record<string, Entry>>(screens: S, options:
 				: undefined;
 			if (entry === undefined)
 				return h.p.attr("role", "alert").children(`Unknown page: ${page.component}`);
-			const { component, fixed } =
-				"fixed" in entry ? entry : { component: entry, fixed: {} };
+			const { component, fixed, layout } =
+				"fixed" in entry ? entry : { component: entry, fixed: {}, layout: undefined };
 			const props = Schema.decodeUnknownResult(component.props)({
 				...page.props,
 				...fixed,
@@ -144,10 +194,27 @@ export const make = <const S extends Record<string, Entry>>(screens: S, options:
 				return h.p
 					.attr("role", "alert")
 					.children(`Invalid props for ${page.component}: ${props.failure.message}`);
-			return component(h, {
-				key: String(generation),
-				props: props.success,
-			}) as View.Child<typeof AppMessage.Type, RequirementsOf<S[keyof S]>>;
+			const layouts = layoutList(
+				layout !== undefined ? layout : (options.layout?.(page.component, page) ?? null),
+			);
+			let child: View.Child<any, any> = component(h, { key: String(generation), props: props.success });
+			// Innermost first. Keyed by depth and name: the same layout at the
+			// same depth is kept, its slot patched with the new screen.
+			for (let depth = layouts.length - 1; depth >= 0; depth--) {
+				const { component: Layout, fixed } = layouts[depth]!;
+				const name = Layout.definition.name;
+				const layoutProps = Schema.decodeUnknownResult(Layout.props)({ ...page.props, ...fixed });
+				if (Result.isFailure(layoutProps))
+					return h.p
+						.attr("role", "alert")
+						.children(`Invalid props for layout ${name}: ${layoutProps.failure.message}`);
+				child = Layout(h, {
+					key: `${depth}:${name}`,
+					props: layoutProps.success,
+					slots: { page: child },
+				});
+			}
+			return child as View.Child<typeof AppMessage.Type, RequirementsOf<S[keyof S]> | RL>;
 		},
 	});
 
