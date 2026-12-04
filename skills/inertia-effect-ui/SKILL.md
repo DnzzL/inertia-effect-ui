@@ -11,7 +11,13 @@ Every `ts` block below typechecks against the library (`test/skill.test.ts`). De
 
 ## Install
 
-Not on npm, no preview package. Build a clone, depend on its folder:
+Not on npm. A preview package per commit on `main` or a PR, on pkg.pr.new ([list](https://pkg.pr.new/~/DnzzL/inertia-effect-ui)):
+
+```bash
+bun add https://pkg.pr.new/DnzzL/inertia-effect-ui/inertia-effect-ui@<sha> effect @inertiajs/core
+```
+
+Or build a clone, depend on its folder:
 
 ```bash
 git clone git@github.com:DnzzL/inertia-effect-ui.git

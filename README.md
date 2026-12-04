@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Status: experimental](https://img.shields.io/badge/status-experimental-orange.svg)
 
-**[Inertia v3](https://inertiajs.com/docs/v3/the-basics/the-protocol) client adapter for [Effect UI](https://effect.website) (`effect/ui`)**: server-driven pages, rendered by typed Effect components.
+**[Inertia v3](https://inertiajs.com/docs/v3/core-concepts/the-protocol) client adapter for [Effect UI](https://effect.website) (`effect/ui`)**: server-driven pages, rendered by typed Effect components.
 
 For teams with an Inertia server (Laravel, Laravel Go, any v3 adapter) who want an Effect UI front end instead of React, Vue or Svelte.
 
@@ -21,7 +21,14 @@ Inertia lets the server pick the page and its props: no API layer, no client rou
 
 ## Quick start
 
-**Install.** No npm release and no preview package yet ([why](docs/known-gaps.md)). Build from a clone, then depend on that folder:
+**Install.** No npm release ([why](docs/known-gaps.md)). Each commit on `main` or a PR gets a [preview package](https://pkg.pr.new/~/DnzzL/inertia-effect-ui) on pkg.pr.new; install one by commit SHA:
+
+```bash
+# peer deps: effect ≥ 4.2, @inertiajs/core ^3
+bun add https://pkg.pr.new/DnzzL/inertia-effect-ui/inertia-effect-ui@<sha> effect @inertiajs/core
+```
+
+Or build from a clone, then depend on that folder:
 
 ```bash
 git clone git@github.com:DnzzL/inertia-effect-ui.git
@@ -136,7 +143,7 @@ Experimental, unreleased. Main limits:
 
 - Not wrapped: live props, `<WhenVisible>`, `<Head>`, persistent layouts, Precognition, optimistic updates, view transitions, remembered state.
 - `Form`: `<input>` only, string/File/null values; no `transform`, `setError`.
-- No npm release (by choice); preview packages blocked until the pkg-pr-new GitHub App is installed.
+- No npm release (by choice); [preview packages](https://pkg.pr.new/~/DnzzL/inertia-effect-ui) per commit on `main` or a PR (pkg.pr.new).
 - `e2e:examples` (real Laravel servers) runs by hand, not in CI.
 
 Full list: [docs/known-gaps.md](docs/known-gaps.md).

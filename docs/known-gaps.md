@@ -23,7 +23,6 @@ Open limits of the adapter, beyond the unsupported features listed in the [READM
 - SSR sends the props twice: in `<script data-page>` and in the root's effect/ui state (`<script data-state>`). A large page weighs about twice its props in HTML.
 - `.d.ts` keep `.ts` import paths: fine with `moduleResolution: Bundler`, not checked under NodeNext (`@inertiajs/core`'s own types fail there).
 - The root element's id is fixed to `app` (`<script data-page="app">`, `#app`): a server's custom `RootID`/`<x-inertia::app id>` is not followed.
-- Previews (`preview.yml`) fail: the repo is on GitHub (private) but the pkg-pr-new GitHub App isn't installed, so no preview URL exists yet. A preview tarball is public at its URL even from a private repo; the job drops its source maps (they hold `src/` in full), the unminified `dist/` JS stays readable.
 - Not on npm, by choice: the [community adapters](https://inertiajs.com/docs/v3/installation/community-adapters) listing asks for a release on the registry.
 - Not wrapped: optimistic updates, view transitions, remembered state (`router.remember`/`restore`); core's own history state still works.
 - `e2e:examples` is not in CI (it needs Go or a container runtime); run by hand.
